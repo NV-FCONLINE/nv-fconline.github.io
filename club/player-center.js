@@ -11,6 +11,32 @@
   const number = (v, fallback = null) => v === '' || v == null || !Number.isFinite(Number(v)) ? fallback : Number(v);
   const setChildren = (el,...kids) => el.replaceChildren(...kids.flat(Infinity).filter(v=>v!=null&&v!==false));
   const normal = v => String(v || '').normalize('NFC').replace(/\s+/g,' ').trim();
+  function previewConditions(value = {}) {
+    const grade=value.grade == null ? 1 : Number(value.grade), adaptation=value.adaptation == null ? 5 : Number(value.adaptation);
+    if (!Number.isInteger(grade) || grade<1 || grade>13) throw new Error('강화는 1~13강으로 골라 주세요.');
+    if (!Number.isInteger(adaptation) || adaptation<1 || adaptation>5) throw new Error('적응도는 1~5로 골라 주세요.');
+    return {grade,adaptation};
+  }
+  function previewStats(detail, conditions = {}, levels = []) {
+    const c=previewConditions(conditions), base=detail?.stats || {}, stats={}, additions={};
+    const selected=asArray(levels).filter(level=>level && Number.isInteger(level.n) && level.n>=1 && level.n<=11 && Number.isInteger(level.all) && level.all>=0 && level.all<=100 && typeof level.stats==='object' && level.stats && Object.values(level.stats).every(v=>Number.isInteger(v)&&v>=0&&v<=100));
+    const universal=BONUS[c.grade]+c.adaptation-1+selected.reduce((n,level)=>n+level.all,0);
+    for(const [key,value] of Object.entries(base)) if(finite(value) && value>=0 && value<=300) {
+      const add=universal+selected.reduce((n,level)=>n+(level.stats[key] || 0),0);stats[key]=value+add;additions[key]=add;
+    }
+    return {stats,additions,conditions:c,teamcolor_count:selected.length};
+  }
+  function statDeltas(left,right) {
+    return [...new Set([...Object.keys(left || {}),...Object.keys(right || {})])].map(key=>({key,left:finite(left?.[key])?left[key]:null,right:finite(right?.[key])?right[key]:null,
+      difference:finite(left?.[key])&&finite(right?.[key])?right[key]-left[key]:null}));
+  }
+  function addComparison(current,player) {
+    const values=asArray(current).slice(0,2);
+    if(!player || !Number.isSafeInteger(player.spid) || player.spid<100000) throw new Error('비교할 선수를 다시 골라 주세요.');
+    if(values.length>=2) throw new Error('두 장을 담았어요. 한 장을 빼고 다시 담아 주세요.');
+    // The same card may be selected twice to compare different grades or conditions.
+    return [...values,{...player}];
+  }
   function buildQueries(f, page = 1) {
     const groups = [...new Set(asArray(f.groups))].filter(g => POSITIONS.includes(g));
     const traits = [...new Set(asArray(f.traits))].filter(t => typeof t === 'string' && t);
@@ -20,6 +46,11 @@
     if (name) base.name = name;
     if (f.pay) base.pay = String(f.pay);
     if (f.season) base.season = String(f.season);
+    if (f.foot) { if(!['R','L'].includes(f.foot)) throw new Error('주발을 다시 골라 주세요.'); base.foot=f.foot; }
+    if (f.weak) { const v=Number(f.weak);if(!Number.isInteger(v)||v<1||v>5)throw new Error('약발은 1~5로 골라 주세요.');base.weak=String(v); }
+    for(const key of ['height_min','height_max']) if(f[key]!==''&&f[key]!=null) { const v=Number(f[key]);if(!Number.isInteger(v)||v<140||v>250)throw new Error('키는 140~250cm로 입력해 주세요.');base[key]=String(v); }
+    if(base.height_min&&base.height_max&&Number(base.height_min)>Number(base.height_max))throw new Error('최소 키가 최대 키보다 커요.');
+    if (f.tc) base.tc=String(f.tc);
     traits.forEach((t,i) => { base['t'+(i+1)] = t; });
     if (f.ability && f.minimum) { base.a1 = f.ability; base.m1 = String(f.minimum); }
     return groups.length ? groups.map(g => ({...base,g})) : [{...base,all:'1'}];
@@ -41,7 +72,7 @@
     return asArray(raw).map(s=>Array.isArray(s)?{id:String(s[0]),name:String(s[1]||s[0])}:typeof s==='object'?{id:String(s.code ?? s.id ?? s.seasonId ?? ''),name:String(s.name ?? s.className ?? s.code ?? s.seasonId ?? '')}:{id:String(s),name:String(s)}).filter(s=>s.id);
   }
   function errText(c,e) {
-    const errors={review_exists:'이 카드·강화 단계에 작성한 후기가 있어요. 기존 후기를 고쳐 주세요.',review_body:'후기를 1~2,000자로 써 주세요.',review_missing:'후기를 찾지 못했어요.',bad_review:'평점과 후기 내용을 확인해 주세요.',rate:'짧은 시간에 너무 많이 요청했어요. 잠시 뒤 다시 해 주세요.',bad_season:'시즌을 다시 골라 주세요.'};
+    const errors={bad_foot:'주발을 다시 골라 주세요.',bad_weak:'약발은 1~5로 골라 주세요.',bad_height:'키 범위를 확인해 주세요.',review_exists:'이 카드·강화 단계에 작성한 후기가 있어요. 기존 후기를 고쳐 주세요.',review_body:'후기를 1~2,000자로 써 주세요.',review_missing:'후기를 찾지 못했어요.',bad_review:'평점과 후기 내용을 확인해 주세요.',rate:'짧은 시간에 너무 많이 요청했어요. 잠시 뒤 다시 해 주세요.',bad_season:'시즌을 다시 골라 주세요.'};
     return errors[e?.code] || (c.errorText && c.errorText(e)) || '자료를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   }
   function tools(c) {
@@ -69,19 +100,67 @@
       h('span',{class:'pc-player-body'},h('span',{class:'pc-season'},p.season?image(h,'https://ssl.nexon.com/s2/game/fc/online/obt/externalAssets/new/season/'+encodeURIComponent(p.season)+'.png','pc-season-icon'):null,p.season || ''),h('strong',null,p.name || `선수 #${p.spid}`),h('small',null,[p.pay!=null?'급여 '+p.pay:null,p.foot].filter(Boolean).join(' · '))),
       h('span',{class:'pc-player-ovr'},h('small',null,'1강 OVR'),h('b',null,ovr<0?'—':String(ovr)),h('span',{'aria-hidden':'true'},'›')));
   }
-  function openDetail(c,p,meta,trigger) {
-    const {h,button,select,note,loading,error}=tools(c);
-    const content=h('div',{class:'pc-detail-body'},loading('선수 상세를 불러오는 중이에요.'));
+  function openDetail(c,p,meta,trigger) { return openCardDialog(c,[p],meta,trigger); }
+  function openCardDialog(c,players,meta,trigger) {
+    const {h,button,field,select,note,loading,error}=tools(c),isCompare=players.length===2;
+    const states=players.map(p=>({p,grade:1,adaptation:5,detail:null,lists:null,aff:null,rel:null,pending:0}));
+    const requests=new Map(),cached=(key,fn)=>{if(!requests.has(key))requests.set(key,Promise.resolve().then(fn).catch(e=>{requests.delete(key);throw e;}));return requests.get(key);};
+    const content=h('div',{class:'pc-preview-grid'+(isCompare?' pc-preview-two':'')}),table=h('div',{class:'pc-preview-results'});
     const close=()=>{dialog.remove();if(trigger?.isConnected)trigger.focus();};
-    let grade=1,detail=null;
-    const body=()=>{if(!detail)return;const card={...p,grade,ft:{}};
-      setChildren(content,c.detailBody ? c.detailBody(card,detail,meta,{},null,null) : h('div',null,h('p',null,[detail.info?.height,detail.info?.physical].filter(Boolean).join(' · ')),h('ul',{class:'pc-facts'},Object.entries(detail.stats || {}).map(([k,v])=>h('li',null,k+' '+(v+BONUS[grade]))))));};
-    const dialog=h('div',{class:'pc-dialog-backdrop',onclick:e=>{if(e.target===dialog)close();}},h('section',{class:'pc-dialog',role:'dialog','aria-modal':'true','aria-label':playerLabel(p)+' 상세'},
-      h('div',{class:'pc-dialog-head'},h('h2',null,playerLabel(p)),button('닫기',close,{'aria-label':'선수 상세 닫기'})),
-      h('div',{class:'pc-actions'},select('상세 강화 단계',Array.from({length:13},(_,i)=>[i+1,`${i+1}강`]),grade,value=>{grade=Number(value);body();}),h('a',{class:'btn btn-ghost',href:`#/players/reviews/${p.spid}`,onclick:()=>dialog.remove()},'이 카드의 리뷰 보기·작성'),h('a',{class:'btn btn-text',href:`https://fconline.nexon.com/DataCenter/PlayerInfo?spid=${p.spid}&n1Strong=1`,target:'_blank',rel:'noopener noreferrer'},'공식 데이터센터')),content,note('강화에 따른 능력치이며 팀컬러와 적응도는 포함하지 않아요.')));
-    dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){const list=[...dialog.querySelectorAll('a[href],button:not([disabled]),select:not([disabled]),textarea,input')].filter(x=>!x.hidden);const first=list[0],last=list[list.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
-    trigger.closest('.pc-center').append(dialog);dialog.querySelector('button').focus();
-    const load=async()=>{setChildren(content,loading());try{detail=await c.getDetail(p.spid);if(!dead(c,dialog))body();}catch(e){if(!e.handled&&!dead(c,dialog))setChildren(content,error(e,load));}};load();
+    const dialog=h('div',{class:'pc-dialog-backdrop',onclick:e=>{if(e.target===dialog)close();}},h('section',{class:'pc-dialog pc-preview-dialog',role:'dialog','aria-modal':'true','aria-label':isCompare?'선수 두 장 비교':playerLabel(players[0])+' 상세'},
+      h('div',{class:'pc-dialog-head'},h('h2',null,isCompare?'선수 두 장 비교':playerLabel(players[0])),button('닫기',close,{'aria-label':'선수 미리보기 닫기'})),content,table,
+      note('적응도 5가 선수 등록 시 기본이에요. 1~5 조건을 바꿔 비교할 수 있어요. 팀컬러는 선택한 단계가 발동한 상황이며 강화 팀컬러·집중훈련·효과 미확인 단일팀 항목은 제외해요.'),
+      note('포지션 OVR은 강화·적응도 기준이며 팀컬러는 제외해요. 아래 세부 능력치에는 선택한 팀컬러를 함께 반영해요.')));
+    const host=trigger?.closest('.pc-center') || document.querySelector('.pc-center');if(!host)return;host.append(dialog);
+    dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='Tab'){const list=[...dialog.querySelectorAll('a[href],button:not([disabled]),select:not([disabled]),input:not([disabled])')].filter(el=>!el.hidden);const first=list[0],last=list[list.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}});
+    dialog.querySelector('button').focus();
+    const alive=()=>!dead(c,dialog),labels=new Map(asArray(meta.abilities));
+    const showNum=n=>finite(n)?String(n):'—',showDelta=n=>finite(n)?(n>0?'+':'')+n:'—';
+    function drawStats(){
+      if(!alive())return;
+      const known=states.filter(st=>st.detail);
+      if(known.length!==states.length){setChildren(table,note('선수 상세가 확인되면 능력치를 비교해요.'));return;}
+      const applied=states.map(st=>previewStats(st.detail,st,[st.aff,st.rel].filter(Boolean)));
+      const heads=isCompare?['능력치','선수 1','선수 2','2 − 1']:['능력치','1강·적응도 1','조건 적용','변화'];
+      const rows=isCompare?statDeltas(applied[0].stats,applied[1].stats):statDeltas(states[0].detail.stats,applied[0].stats);
+      setChildren(table,h('h3',{class:'pc-h2'},isCompare?'조건별 능력치 비교':'적용 전후 능력치'),
+        note(isCompare?'선수 2가 더 높은 능력치는 빨간색으로 표시해요. 같은 카드도 강화·팀컬러 조건을 달리 비교할 수 있어요.':'1강·적응도 1 기본 능력치와 현재 조건을 비교해요.'),
+        states.some(st=>st.pending)?note('팀컬러 효과를 확인 중이에요. 먼저 확인된 조건만 표시해요.'):null,
+        h('div',{class:'pc-compare-scroll',role:'region',tabindex:'0','aria-label':'선수 능력치 비교표'},h('table',{class:'pc-compare-table'},h('thead',null,h('tr',null,heads.map(x=>h('th',{scope:'col'},x)))),h('tbody',null,rows.map(row=>h('tr',null,h('th',{scope:'row'},labels.get(row.key)||row.key),h('td',null,showNum(row.left)),h('td',null,showNum(row.right)),h('td',{class:row.difference>0?'pc-diff-up':row.difference<0?'pc-diff-down':''},showDelta(row.difference))))))));
+    }
+    async function load(st,index,article){
+      setChildren(article,loading('선수와 팀컬러를 불러오는 중이에요.'));
+      const results=await Promise.allSettled([cached('detail:'+st.p.spid,()=>c.getDetail(st.p.spid)),cached('colors:'+st.p.spid,()=>c.api('/api/squad/tc/player?'+new URLSearchParams({spid:String(st.p.spid)})))]);
+      if(!alive())return;
+      if(results[0].status!=='fulfilled'){const err=results[0].reason;if(!err.handled)setChildren(article,error(err,()=>load(st,index,article)));return;}
+      st.detail=results[0].value;st.lists=results[1].status==='fulfilled'?results[1].value:null;
+      const info=st.detail.info || {},ovr=h('p',{class:'pc-preview-ovr'}),effectNote=h('p',{class:'pc-note'}),message=h('p',{class:'pc-note',role:'status'}),colorBox=h('div',{class:'pc-preview-colors'});
+      const grade=select('선수 '+(index+1)+' 강화',Array.from({length:13},(_,i)=>[i+1,`${i+1}강`]),st.grade,v=>{st.grade=Number(v);refresh();});
+      const adaptation=select('선수 '+(index+1)+' 적응도',Array.from({length:5},(_,i)=>[i+1,`${i+1}${i===4?' · 등록 기본':''}`]),st.adaptation,v=>{st.adaptation=Number(v);refresh();});
+      const official=h('a',{class:'btn btn-text',href:`https://fconline.nexon.com/DataCenter/PlayerInfo?spid=${st.p.spid}&n1Strong=${st.grade}`,target:'_blank',rel:'noopener noreferrer'},'공식 데이터센터');
+      const refresh=()=>{const pos=Object.entries(st.detail.pos||st.p.pos||{}).filter(([,v])=>finite(v)).map(([k,v])=>`${k} ${v+BONUS[st.grade]+st.adaptation-1}`).join(' · ');ovr.textContent=pos||'포지션 OVR 자료 없음';official.href=`https://fconline.nexon.com/DataCenter/PlayerInfo?spid=${st.p.spid}&n1Strong=${st.grade}`;effectNote.textContent=[st.aff,st.rel].filter(Boolean).map(lv=>[lv._name,lv.all?`전체 능력치 +${lv.all}`:null,...Object.entries(lv.stats||{}).map(([k,v])=>`${labels.get(k)||k} +${v}`),...asArray(lv.other)].filter(Boolean).join(' · ')).join(' / ')||'선택한 팀컬러 없음';drawStats();};
+      for(const kind of ['aff','rel']){
+        const title=kind==='aff'?'소속·국가 팀컬러':'특성 팀컬러',items=asArray(st.lists?.[kind]).filter(x=>Array.isArray(x)&&Number.isSafeInteger(x[0])&&x[0]>0&&x[0]!==90000000&&typeof x[1]==='string');
+        let seq=0;
+        const level=select('선수 '+(index+1)+' '+title+' 단계',[['','단계를 골라 주세요']],'',v=>{const levels=level._levels || [];st[kind]=levels[Number(v)] ? {...levels[Number(v)],_name:level._name} : null;refresh();});level.disabled=true;
+        const color=select('선수 '+(index+1)+' '+title,[['','적용 안 함'],...items],'',async id=>{
+          const ticket=++seq;st[kind]=null;level.disabled=true;level._levels=[];setChildren(level,h('option',{value:''},id?'효과를 확인 중이에요':'단계를 골라 주세요'));refresh();if(!id)return;
+          st.pending++;drawStats();message.textContent='';
+          try{const d=await cached('color:'+id,()=>c.api('/api/squad/tc/color?'+new URLSearchParams({id,spid:String(st.p.spid)})));if(!alive()||ticket!==seq)return;
+            if(d.kind!==kind||!Array.isArray(d.levels)||!d.levels.length)throw new Error('팀컬러 단계를 확인하지 못했어요.');
+            level._levels=d.levels;level._name=d.name;setChildren(level,...d.levels.map((lv,i)=>h('option',{value:String(i)},`${i+1}단계 · ${lv.n}명 조건`)));level.value=String(d.levels.length-1);level.disabled=false;st[kind]={...d.levels[d.levels.length-1],_name:d.name};
+          }catch(err){if(alive()&&ticket===seq){color.value='';message.textContent=errText(c,err);}}finally{st.pending--;if(alive())refresh();}
+        });
+        color.disabled=!st.lists;
+        colorBox.append(h('div',{class:'pc-condition-row'},field(title,color),field('적용 단계',level)));
+      }
+      setChildren(article,h('h3',null,(isCompare?`선수 ${index+1} · `:'')+playerLabel(st.p)),h('p',{class:'pc-preview-facts'},[`급여 ${st.detail.pay??st.p.pay??'—'}`,st.detail.foot||st.p.foot,info.height,info.physical].filter(Boolean).join(' · ')),
+        h('p',{class:'pc-preview-traits'},asArray(st.detail.traits).map(t=>typeof t==='string'?t:t.name).filter(Boolean).join(' · ')||'확인된 특성 없음'),
+        h('div',{class:'pc-form-grid'},field('강화',grade),field('적응도',adaptation)),ovr,colorBox,effectNote,message,
+        !st.lists?h('div',null,note('팀컬러 목록을 받지 못했어요. 강화·적응도 조건부터 볼 수 있어요.'),button('팀컬러 다시 불러오기',()=>load(st,index,article))):null,
+        h('div',{class:'pc-actions'},h('a',{class:'btn btn-ghost',href:`#/players/reviews/${st.p.spid}`,onclick:close},'이 카드의 리뷰'),official));refresh();
+    }
+    states.forEach((st,i)=>{const article=h('article',{class:'pc-preview-card'});content.append(article);load(st,i,article);});drawStats();
   }
   async function renderPlayers(c) {
     const {h,button,field,select,note,loading,error,source,head}=tools(c);
@@ -89,7 +168,7 @@
     const page=h('div',{class:'pc-center'}),wait=loading();c.show([head('players','선수 DB','포지션·시즌·보유 특성으로 찾고, 클럽원의 사용 후기를 확인해 보세요.'),page]);page.append(wait);
     let meta;try{meta=await c.meta();}catch(e){if(!e.handled&&!dead(c,page))setChildren(page,error(e,()=>renderPlayers(c)));return;}if(dead(c,page))return;
     let request=0,rows=[],responses=[],shown=40,nextPage=1,more=false,applied=null;
-    const f={name:'',season:'',groups:[],traits:[],pay:'',ability:'',minimum:''};
+    const f={name:'',season:'',groups:[],traits:[],pay:'',ability:'',minimum:'',foot:'',weak:'',height_min:'',height_max:'',tc:''};
     const nameIn=h('input',{class:'input',type:'search',maxlength:30,placeholder:'예: 손흥민','aria-label':'선수 이름'});
     const seasonIn=select('시즌',[['','전체 시즌'],...seasonsOf(meta).map(s=>[s.id,s.name])],'',v=>{f.season=v;});
     const posBox=h('div',{class:'pc-pitch',role:'group','aria-label':'포지션 복수 선택, 세 곳까지'});
@@ -124,17 +203,29 @@
     const payIn=h('input',{class:'input',type:'number',min:1,max:60,inputmode:'numeric',placeholder:'제한 없음','aria-label':'급여 상한'});
     const abilityIn=select('능력치 조건',[['','선택 안 함'],...asArray(meta.abilities)],'',v=>{f.ability=v;});
     const minIn=h('input',{class:'input',type:'number',min:1,max:200,inputmode:'numeric',placeholder:'최소 능력치','aria-label':'최소 능력치'});
+    const footIn=select('주발',[['','전체'],['R','오른발'],['L','왼발']],'',v=>{f.foot=v;});
+    const weakIn=select('약발',[['','전체'],...Array.from({length:5},(_,i)=>[i+1,i===4?'5 · 양발':String(i+1)])],'',v=>{f.weak=v;});
+    const heightMin=h('input',{class:'input',type:'number',min:140,max:250,inputmode:'numeric',placeholder:'최소 cm','aria-label':'최소 키'}),heightMax=h('input',{class:'input',type:'number',min:140,max:250,inputmode:'numeric',placeholder:'최대 cm','aria-label':'최대 키'});
+    const teamIn=select('선수 팀컬러',[['','전체 팀컬러'],...asArray(meta.teamcolors)],'',v=>{f.tc=v;});
+    let compared=[];
+    const compareBar=h('aside',{class:'pc-compare-bar',hidden:true,'aria-label':'비교할 선수 두 장'});
+    function drawComparison(){
+      compareBar.hidden=compared.length===0;page.classList.toggle('pc-has-compare',compared.length>0);
+      const picked=compared.map((p,i)=>h('div',null,h('span',null,playerLabel(p)),button('빼기',()=>{compared=compared.filter((_,n)=>n!==i);drawComparison();},{'aria-label':`선수 ${i+1} ${playerLabel(p)} 비교에서 빼기`})));
+      setChildren(compareBar,h('strong',null,`선수 비교 ${compared.length}/2`),h('div',{class:'pc-compare-picked'},picked),button('두 장 비교',e=>openCardDialog(c,compared,meta,e.currentTarget),{class:'btn btn-red',disabled:compared.length!==2}));
+    }
+    function playerItem(p){return h('div',{class:'pc-player-pick'},cardRow(c,p,(p,b)=>openDetail(c,p,meta,b)),button('비교 담기',()=>{try{compared=addComparison(compared,p);drawComparison();}catch(err){status.textContent=err.message;}},{class:'pc-compare-add btn btn-ghost','aria-label':playerLabel(p)+' 비교 담기'}));}
     const submit=h('button',{class:'btn btn-red',type:'submit'},'선수 검색');
     const result=h('section',{class:'pc-results','aria-labelledby':'pc-results-title'}),list=h('div',{class:'pc-player-list'}),status=h('p',{class:'pc-note',role:'status'}),resultHead=h('h2',{id:'pc-results-title',class:'pc-h2'},'검색 결과');
     const moreBtn=button('더 보기',()=>{if(shown<rows.length){shown+=40;paint();}else if(more)search(true);});
     const resultBody=h('div',null,resultHead,status,list,moreBtn);result.append(resultBody);
-    function paint(){setChildren(list,...rows.slice(0,shown).map(p=>cardRow(c,p,(p,b)=>openDetail(c,p,meta,b))));moreBtn.hidden=shown>=rows.length&&!more;moreBtn.textContent=shown<rows.length?`선수 더 보기 (${Math.min(shown,rows.length)}/${rows.length})`:'다음 검색 결과 받기';status.textContent=`받은 카드 ${rows.length.toLocaleString()}장 · 1강 OVR 높은 순${responses.some(d=>d.stale)?' · 지난 자료':''}${more?' · 다음 결과 있음':''}`;if(!rows.length)list.append(note('조건에 맞는 선수를 찾지 못했어요. 이름이나 조건을 줄여 보세요.'));}
-    async function search(append=false){const ticket=++request;let queries;try{if(!append){f.name=nameIn.value;f.pay=payIn.value;f.minimum=minIn.value;applied=JSON.parse(JSON.stringify(f));nextPage=1;}queries=buildQueries(applied,nextPage);}catch(e){status.textContent=e.message;return;}submit.disabled=true;moreBtn.disabled=true;result.setAttribute('aria-busy','true');status.textContent='선수 검색 중이에요.';
+    function paint(){setChildren(list,...rows.slice(0,shown).map(playerItem));moreBtn.hidden=shown>=rows.length&&!more;moreBtn.textContent=shown<rows.length?`선수 더 보기 (${Math.min(shown,rows.length)}/${rows.length})`:'다음 검색 결과 받기';status.textContent=`받은 카드 ${rows.length.toLocaleString()}장 · 1강 OVR 높은 순${responses.some(d=>d.stale)?' · 지난 자료':''}${more?' · 다음 결과 있음':''}`;if(!rows.length)list.append(note('조건에 맞는 선수를 찾지 못했어요. 이름이나 조건을 줄여 보세요.'));}
+    async function search(append=false){const ticket=++request;let queries;try{if(!append){f.name=nameIn.value;f.pay=payIn.value;f.minimum=minIn.value;f.height_min=heightMin.value;f.height_max=heightMax.value;applied=JSON.parse(JSON.stringify(f));nextPage=1;}queries=buildQueries(applied,nextPage);}catch(e){status.textContent=e.message;return;}submit.disabled=true;moreBtn.disabled=true;result.setAttribute('aria-busy','true');status.textContent='선수 검색 중이에요.';
       try{const ds=[];for(const q of queries){if(dead(c,page)||ticket!==request)return;ds.push(await(c.players?c.players(q):c.api('/api/squad/players?'+new URLSearchParams(q))));}if(dead(c,page)||ticket!==request)return;responses=append?responses.concat(ds):ds;rows=mergePlayers(responses);more=ds.some(d=>d.more)&&nextPage<5;nextPage++;shown=append?shown+40:40;paint();}
       catch(e){if(e.handled||dead(c,page)||ticket!==request)return;status.textContent=errText(c,e);const retry=button('다시 검색',()=>search(append));status.append(h('span',null,' '),retry);}
       finally{if(!dead(c,page)&&ticket===request){submit.disabled=false;moreBtn.disabled=false;result.removeAttribute('aria-busy');}}}
-    const filters=h('details',{class:'pc-filters',open:true},h('summary',null,'검색 조건'),h('form',{onsubmit:e=>{e.preventDefault();return search();}},field('선수 이름',nameIn),field('시즌',seasonIn),h('div',{class:'pc-field'},h('span',null,'포지션 · 복수 선택'),posBox,posNote),h('details',{class:'pc-trait-details',open:true},h('summary',null,'보유 특성'),traitBox,traitNote),h('details',{class:'pc-extra-filters'},h('summary',null,'급여·능력치 조건'),field('급여 상한',payIn),field('능력치',abilityIn),field('최소 능력치',minIn)),h('div',{class:'pc-actions'},button('초기화',()=>{f.name='';f.groups=[];f.traits=[];f.season='';f.pay='';f.ability='';f.minimum='';nameIn.value='';seasonIn.value='';payIn.value='';abilityIn.value='';minIn.value='';drawPos();drawTraits();search();}),submit)));
-    setChildren(page,h('div',{class:'pc-layout'},filters,result),source());
+    const filters=h('details',{class:'pc-filters',open:true},h('summary',null,'검색 조건'),h('form',{onsubmit:e=>{e.preventDefault();return search();}},field('선수 이름',nameIn),field('시즌',seasonIn),h('div',{class:'pc-field'},h('span',null,'포지션 · 복수 선택'),posBox,posNote),h('details',{class:'pc-trait-details',open:true},h('summary',null,'보유 특성'),traitBox,traitNote),h('details',{class:'pc-extra-filters'},h('summary',null,'급여·체격·능력치 조건'),field('급여 상한',payIn),field('주발',footIn),field('약발 · 정확한 단계',weakIn),h('div',{class:'pc-form-grid'},field('최소 키',heightMin),field('최대 키',heightMax)),field('팀컬러',teamIn),field('능력치',abilityIn),field('최소 능력치',minIn)),h('div',{class:'pc-actions'},button('초기화',()=>{f.name='';f.groups=[];f.traits=[];f.season='';f.pay='';f.ability='';f.minimum='';f.foot='';f.weak='';f.height_min='';f.height_max='';f.tc='';footIn.value='';weakIn.value='';heightMin.value='';heightMax.value='';teamIn.value='';nameIn.value='';seasonIn.value='';payIn.value='';abilityIn.value='';minIn.value='';drawPos();drawTraits();search();}),submit)));
+    setChildren(page,h('div',{class:'pc-layout'},filters,result),compareBar,source());
     if(typeof matchMedia==='function'&&matchMedia('(max-width: 700px)').matches)filters.open=false;
     await search();
   }
@@ -169,5 +260,5 @@
     const form=h('form',{class:'pc-color-form',onsubmit:load},field('팀컬러 이름',q),field('유형',cat),field('올리고 싶은 능력치',stat),h('button',{type:'submit',class:'btn btn-red'},'팀컬러 찾기'));
     setChildren(page,form,status,h('div',{class:'pc-color-layout'},result,detail),source());await load();
   }
-  root.NVPlayerCenter=Object.freeze({renderPlayers,renderReviews,renderTeamColors,_test:Object.freeze({buildQueries,mergePlayers,bestOvr,reviewBody,playerLabel,seasonsOf})});
+  root.NVPlayerCenter=Object.freeze({renderPlayers,renderReviews,renderTeamColors,_test:Object.freeze({buildQueries,mergePlayers,bestOvr,reviewBody,playerLabel,seasonsOf,previewConditions,previewStats,statDeltas,addComparison})});
 })(globalThis);

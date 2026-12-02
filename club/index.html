@@ -1939,8 +1939,9 @@
   .sq-team-pick b > span + span::before { content:none; }
 }
 </style>
-<link rel="stylesheet" href="insights.css?v=20261126-1">
-<link rel="stylesheet" href="player-center.css?v=20261126-traits1">
+<link rel="stylesheet" href="insights.css?v=20261202-tools1">
+<link rel="stylesheet" href="enhancement.css?v=20261202-1">
+<link rel="stylesheet" href="player-center.css?v=20261202-tools1">
 </head>
 <body>
 <!-- 티어 배지 그림: 홈페이지(../index.html)의 tb-defs를 그대로 옮김. 고칠 때는 두 곳을 같이 고친다 -->
@@ -1980,8 +1981,10 @@
 
 <script src="football-player.js?v=20261123"></script>
 <script src="squad-tools.js?v=20261124-icons1"></script>
-<script src="insights.js?v=20261127-duel-history1"></script>
-<script src="player-center.js?v=20261126-traits1"></script>
+<script src="club-tools.js?v=20261202-1"></script>
+<script src="insights.js?v=20261202-tools1"></script>
+<script src="player-center.js?v=20261202-tools1"></script>
+<script src="enhancement.js?v=20261202-1"></script>
 <script>
 'use strict';
 const API = 'https://nv-api.e2jinsoopark.workers.dev';
@@ -2373,6 +2376,7 @@ function playerCenterContext(seq) {
 /* ---------- 라우팅 ---------- */
 function currentNext() {
   const hsh = location.hash;
+  if (/^#\/stats\/duel\/share\/[A-Za-z0-9_-]{1,700}$/.test(hsh)) return hsh;
   return /^#\/[A-Za-z0-9/_-]{0,100}$/.test(hsh) && hsh !== '#/privacy' ? hsh : '#/';
 }
 function route() {
@@ -2393,6 +2397,7 @@ function route() {
     if (state.boards[0]) return renderBoard(state.boards[0].slug, seq);
     return show([tabs(null), h('h1', { class: 'h1', tabindex: '-1' }, '클럽 공간'), h('p', { class: 'desc' }, '아직 볼 수 있는 게시판이 없어요.')]);
   }
+  if ((m=hsh.match(/^#\/stats\/duel\/share\/([A-Za-z0-9_-]{1,700})$/))) return NVInsights.renderSharedDuel(insightsContext(seq),m[1]);
   if ((m=hsh.match(/^#\/stats\/insights(?:\/(\d{5,25})(?:\/(50|52))?)?$/))) return NVInsights.renderInsights(insightsContext(seq),m[1],m[2]?+m[2]:50);
   if ((m=hsh.match(/^#\/stats\/duel(?:\/(\d{5,25})(?:\/(\d{5,25})(?:\/(all|40|50|52))?)?)?$/))) return NVInsights.renderDuel(insightsContext(seq),m[1],m[2],m[3]||'all');
   if (hsh === '#/players') return NVPlayerCenter.renderPlayers(playerCenterContext(seq));
@@ -2401,6 +2406,7 @@ function route() {
   if (hsh === '#/football') return renderFootball(seq);
   if (hsh === '#/squad/style') { history.replaceState(history.state, '', location.pathname + location.search + '#/squad'); return renderSquad(seq); }
   if (hsh === '#/squad/rankers') return renderTeamRankers(seq);
+  if (hsh === '#/squad/enhancement') return NVEnhancement.render({...playerCenterContext(seq),header:()=>[tabs(SQUAD_TAB),squadNav('enhancement')],formatBP:fmtBP});
   if (hsh === '#/feedback') return renderFeedback(seq);
   if (hsh === '#/squad') return renderSquad(seq);
   if (hsh === '#/squad/auto') return renderSquadAuto(seq);
@@ -5212,13 +5218,13 @@ function sqLayout(name) {
   return out;
 }
 const SQ_DRAFT_KEY = 'nv_squad_draft';
-const sqEmpty = (formation) => ({ formation: formation || '4-2-3-1', slots: Array(11).fill(null), bench: Array(7).fill(null), name: '', id: null, shared: false });
+const sqEmpty = (formation) => ({ formation: formation || '4-2-3-1', adaptation: 5, slots: Array(11).fill(null), bench: Array(7).fill(null), name: '', id: null, shared: false });
 function sqLoadDraft() {
   try {
     const d = JSON.parse(localStorage.getItem(SQ_DRAFT_KEY) || 'null');
     /* 초안은 만든 사람 것만(같은 PC에서 다른 클럽원이 로그인하면 버림) */
     if (d && state.me && d.owner === state.me.id && SQ_FORM[d.formation] && Array.isArray(d.slots) && d.slots.length === 11 && Array.isArray(d.bench)) {
-      return { ...sqEmpty(d.formation), ...d, bench: [...d.bench, ...Array(7).fill(null)].slice(0, 7) };
+      return { ...sqEmpty(d.formation), ...d, adaptation: Number.isInteger(d.adaptation) ? d.adaptation : 1, bench: [...d.bench, ...Array(7).fill(null)].slice(0, 7) };
     }
   } catch (e) {}
   return null;
@@ -5249,7 +5255,7 @@ function fmtBP(n) {
 const sqPrice = (p) => (p && p.bp ? p.bp[p.grade - 1] : null);
 /* 포지션 OVR = 공식 1강 OVR + 강화 보너스 + 집중훈련 + 팀컬러(선발로 셈해 둔 것, SQ_TC) */
 const sqTcAdd = (p, g) => { const t = SQ_TC.get(p); return t ? t.U + t.gainAt(g) : 0; };
-const sqPosOvr = (p, g) => p.pos[g] + (SQ_BONUS[p.grade] || 0) + sqFtd(p, g) + sqTcAdd(p, g);
+const sqPosOvr = (p, g) => p.pos[g] + (SQ_BONUS[p.grade] || 0) + NVSquadAdaptation.bonus(p) + sqFtd(p, g) + sqTcAdd(p, g);
 /* 가장 높은 포지션 [그룹, OVR](자리에 맞지 않는 카드·벤치 카드에 보임) */
 const sqBestPos = (p) => Object.keys(p.pos || {}).filter((g) => isNum(p.pos[g])).map((g) => [g, sqPosOvr(p, g)]).sort((a, b) => b[1] - a[1])[0] || null;
 /* 그 자리에서의 OVR. 자리에 맞는 포지션이 없으면 가장 높은 포지션 OVR에 fit:false */
@@ -5354,12 +5360,12 @@ function sqRankMap(rk) {
   }
   return m;
 }
-const sqCardFromList = (c, grade) => ({ spid: c.spid, grade: grade || 1, pay: c.pay, name: c.name, season: c.season, img: c.img || null, pos: { ...c.pos }, bp: (c.bp || []).slice(0, 13) });
-const sqCardFromRanker = (it, group, grade) => ({ spid: it.spid, grade: grade || 1, pay: it.pay, name: it.name, season: it.season, img: it.img || null, pos: it.ovr ? { [it.pos || group]: it.ovr - (SQ_BONUS[it.grade || 1] || 0) } : {}, bp: (it.bp || []).slice(0, 13) });
+const sqCardFromList = (c, grade) => ({ spid: c.spid, adaptation: NVSquadAdaptation.level({adaptation:state.sq?.adaptation ?? 5}), grade: grade || 1, pay: c.pay, name: c.name, season: c.season, img: c.img || null, pos: { ...c.pos }, bp: (c.bp || []).slice(0, 13) });
+const sqCardFromRanker = (it, group, grade) => ({ spid: it.spid, adaptation: NVSquadAdaptation.level({adaptation:state.sq?.adaptation ?? 5}), grade: grade || 1, pay: it.pay, name: it.name, season: it.season, img: it.img || null, pos: it.ovr ? { [it.pos || group]: it.ovr - (SQ_BONUS[it.grade || 1] || 0) } : {}, bp: (it.bp || []).slice(0, 13) });
 const sqInfoUrl = (spid, grade) => `https://fconline.nexon.com/DataCenter/PlayerInfo?spid=${spid}&n1Strong=${grade || 1}`;
 
 function squadNav(active) {
-  const items = [['make', '만들기', '#/squad'], ['players', '선수 DB', '#/players'], ['reviews', '선수 리뷰', '#/players/reviews'], ['colors', '팀컬러 찾기', '#/team-colors'], ['auto', '자동 편성', '#/squad/auto'], ['rankers', '팀컬러 랭킹', '#/squad/rankers'], ['saved', '저장·공유', '#/squad/saved']];
+  const items = [['make', '만들기', '#/squad'], ['players', '선수 DB', '#/players'], ['enhancement', '강화 도구', '#/squad/enhancement'], ['reviews', '선수 리뷰', '#/players/reviews'], ['colors', '팀컬러 찾기', '#/team-colors'], ['auto', '자동 편성', '#/squad/auto'], ['rankers', '팀컬러 랭킹', '#/squad/rankers'], ['saved', '저장·공유', '#/squad/saved']];
   return h('nav', { class: 'snav', 'aria-label': '스쿼드 메뉴' }, items.map(([k, label, href]) => h('a', { href, 'aria-current': k === active ? 'page' : null }, label)));
 }
 const sqSource = (tcIn) => h('p', { class: 'sq-src' }, `선수·급여·시세·랭커·팀컬러 자료: FC온라인 공식 홈페이지 데이터센터(넥슨). 시세는 받아 둔 때 기준이에요. ${tcIn ? '팀컬러는 선발 11명 기준으로 OVR에 넣었어요(자동 편성·저장 목록의 OVR에는 넣지 않아요).' : '이 화면의 OVR에는 팀컬러 보너스를 넣지 않았어요(스쿼드 메이커에서 열면 넣어요).'}`);
@@ -5900,7 +5906,7 @@ function sqGradeTiles(cur, bp, onPick) {
 function sqDetailBody(p, d, meta, ui, err, retry) {
   if (!d && err) return h('div', { class: 'sq-dl', role: 'alert' }, h('p', { class: 'hint' }, `능력치·특성을 받지 못했어요. ${sqErrText(err)}`), retry ? h('button', { type: 'button', class: 'btn btn-ghost', 'data-fk': 'dretry', onclick: retry }, '다시 불러오기') : null);
   if (!d) return h('p', { class: 'loading sq-dl', role: 'status' }, '능력치·특성을 불러오는 중이에요.');
-  const b = SQ_BONUS[p.grade] || 0;
+  const b = (SQ_BONUS[p.grade] || 0) + NVSquadAdaptation.bonus(p);
   const labels = new Map(meta.abilities || []);
   const newT = sqNewTraits();
   const traits = (d.traits || []).slice().sort((x, y) => (newT.has(y.name) ? 1 : 0) - (newT.has(x.name) ? 1 : 0));
@@ -5914,7 +5920,7 @@ function sqDetailBody(p, d, meta, ui, err, retry) {
   return h('div', { class: 'sq-dt' },
     traits.length ? h('ul', { class: 'sq-traits', 'aria-label': '특성' }, traits.map((t) => h('li', { class: newT.has(t.name) ? 'new' : '' }, sqTraitIcon(t), h('span', null, t.name), newT.has(t.name) ? h('em', null, '새 특성') : null))) : h('p', { class: 'hint' }, '특성 없음'),
     h('ul', { class: 'sq-sum6' }, (Array.isArray(d.summary) ? d.summary : []).map(([l, raw]) => { const v = isNum(raw) ? raw + b : null; return h('li', null, h('span', null, l), h('b', { class: v != null ? sqStatCls(v) : '' }, v != null ? String(v) : '-'), h('i', { class: v != null ? sqStatCls(v) : null, style: `width:${v != null ? Math.max(4, Math.min(100, ((v - 40) / 130) * 100)) : 0}%` })); })),
-    h('details', { class: 'sq-allst', open: ui && ui.openAll ? true : null, ontoggle: (e) => { if (ui) ui.openAll = e.currentTarget.open; } }, h('summary', null, `능력치 34개 (${p.grade}강 기준${p.ft && Object.keys(p.ft).length ? ', 집중훈련 포함' : ''})`),
+    h('details', { class: 'sq-allst', open: ui && ui.openAll ? true : null, ontoggle: (e) => { if (ui) ui.openAll = e.currentTarget.open; } }, h('summary', null, `능력치 34개 (${p.grade}강 · 적응도 ${NVSquadAdaptation.level(p)} 기준${p.ft && Object.keys(p.ft).length ? ', 집중훈련 포함' : ''})`),
       h('ul', { class: 'sq-stats' }, (meta.abilities || []).map(([k]) => stat([k, labels.get(k) || k])))),
     facts.length ? h('p', { class: 'sq-facts' }, facts.join(' · ')) : null,
     d.clubs && d.clubs.length ? h('details', { class: 'sq-clubs', open: ui && ui.openClubs ? true : null, ontoggle: (e) => { if (ui) ui.openClubs = e.currentTarget.open; } }, h('summary', null, `클럽 경력 ${d.clubs.length}곳`),
@@ -5927,7 +5933,7 @@ async function renderSquad(seq) {
   setTitle('스쿼드 메이커');
   const sq = sqState();
   const head = () => [tabs(SQUAD_TAB), squadNav('make'), h('p', { class: 'idx sq-idx' }, 'SQUAD MAKER'), h('h1', { class: 'h1', tabindex: '-1' }, '스쿼드 메이커'),
-    h('p', { class: 'desc' }, '자리를 누르고 선수를 고르세요. 급여는 선발 11명만 더하고, OVR은 강화 단계에 맞춰 바뀌어요.')];
+    h('p', { class: 'desc' }, '자리를 누르고 선수를 고르세요. 급여는 선발 11명 기준이며 강화·적응도·팀컬러를 반영해요.')];
   let meta;
   try { meta = await sqMeta(); } catch (e) {
     if (e.handled || stale(seq)) return;
@@ -5973,7 +5979,7 @@ async function renderSquad(seq) {
       const list=h('ol',{class:'sq-import-players'},mapped.slots.map((p,i)=>h('li',null,`${sqLayout(mapped.formation)[i].role} · ${p.name} · ${p.grade}강`)));
       const apply=h('button',{class:'btn btn-primary',type:'button',onclick:()=>{
         if(gone()||!sqConfirmReplace())return;
-        Object.assign(sq,sqEmpty(mapped.formation),{slots:mapped.slots.map(p=>sqCardFromList(p,p.grade)),name:[...`${d.nickname||nickname} 최근 선발`].slice(0,30).join('')});
+        Object.assign(sq,sqEmpty(mapped.formation),{slots:mapped.slots.map(p=>({...sqCardFromList(p,p.grade),adaptation:5})),name:[...`${d.nickname||nickname} 최근 선발`].slice(0,30).join('')});
         formSel.value=sq.formation;ui.sel={side:'slot',idx:0};ui.moving=null;
         importGeneration++;importCancel.hidden=true;importResult.replaceChildren(h('p',{class:'info'},'최근 선발 11명을 새 스쿼드로 불러왔어요.'));
         changed();toast('최근 경기 선발을 불러왔어요. 저장하면 내 스쿼드에 남아요.');
@@ -6062,7 +6068,7 @@ async function renderSquad(seq) {
     const lists = cur ? sqNowOf(sqTcpCache, cur.spid) : null;
     const ids = new Set([...((lists && lists.aff) || []), ...((lists && lists.rel) || [])].map(([x]) => x));
     const mine = cur && tcNow ? [...tcNow.colours.values()].filter((c) => ids.has(c.id) && (c.failed || c.unknown || c.pending)).map((c) => `${c.id}${c.failed ? 'f' : c.unknown ? 'u' : 'p'}`).join(',') : '';
-    return JSON.stringify([ui.sel.side, ui.sel.idx, cur ? cur.spid : 0, cur ? cur.grade : 0, e && [e.known, e.U, e.spec, ck(e.aff), ck(e.rel), e.wave && e.wave.name, e.wave && e.wave.bonus],
+    return JSON.stringify([ui.sel.side, ui.sel.idx, cur ? cur.spid : 0, cur ? cur.grade : 0, cur ? NVSquadAdaptation.level(cur) : 1, e && [e.known, e.U, e.spec, ck(e.aff), ck(e.rel), e.wave && e.wave.name, e.wave && e.wave.bonus],
       cur ? !!sqDetailNow(cur.spid) : false, cur ? sqTcpErr.has(cur.spid) : false, cur ? cur.ft || null : null, cur ? cur.tcSel || null : null, mine]);
   }
   /* OVR이 바뀐 카드만 글자를 바꾸고(움직임: 숫자 굴리기·+n) 요약·팀컬러 상자·고른 선수 상세의 OVR·팀컬러 칸을 새로 */
@@ -6451,6 +6457,23 @@ async function renderSquad(seq) {
             changed({find:false});
           }});
         }},'한 번에 적용')),
+      h('div',{class:'sq-bulk',role:'group','aria-label':'일괄 적응도'},h('label',{class:'lab'},'일괄 적응도 ',
+        h('select',{class:'input select','aria-label':'일괄 적응도 레벨','data-fk':'bulk-adaptation',onchange:e=>{ui.adaptation=Number(e.target.value);}},
+          [1,2,3,4,5].map(v=>h('option',{value:v,selected:(ui.adaptation ?? sq.adaptation ?? 1)===v},`${v}레벨 (+${v-1})`)))),
+        h('button',{class:'btn btn-ghost',type:'button','data-fk':'adaptation-run',onclick:()=>{
+          const value=ui.adaptation ?? sq.adaptation ?? 1,before={slots:sq.slots,bench:sq.bench,level:sq.adaptation};
+          const after=NVSquadAdaptation.apply(sq,value),changedCards=new Map();
+          for(const side of ['slots','bench'])after[side].forEach((p,i)=>{if(p)changedCards.set(p,NVSquadAdaptation.level(before[side][i]));});
+          Object.assign(sq,after);changed({find:false});
+          toast(`선발·후보 적응도 ${value}레벨을 적용했어요.`,{label:'되돌리기',run:()=>{
+            if(stale(seq)||state.sq!==sq)return;
+            // Preserve additions/replacements made after applying, and undo only unchanged cards.
+            for(const side of ['slots','bench'])for(const p of sq[side]){
+              if(p&&p.adaptation===value&&changedCards.has(p))p.adaptation=changedCards.get(p);
+            }
+            if(sq.adaptation===value)sq.adaptation=before.level ?? 1;changed({find:false});
+          }});
+        }},'선발·후보에 적용'),h('a',{class:'hint',href:'https://fconline.nexon.com/news/notice/view?n4ArticleSN=5853',target:'_blank',rel:'noopener noreferrer'},'등록 선수는 적응도 5레벨(+4) · 공식 안내')),
       sqSummary(t), sqWarnings(t),
       ui.moving ? h('p', { class: 'info sq-moving' }, '옮길 자리(선발 또는 벤치)를 누르세요. ', h('button', { type: 'button', class: 'btn-text', 'data-fk': 'stopmove', onclick: () => { ui.moving = null; draw(); } }, '그만두기')) : null));
     sqSumMotion(oldSum, topBox.querySelector('.sq-sum'));
@@ -6587,7 +6610,7 @@ async function renderSquad(seq) {
     const tcE = slotGroup ? SQ_TC.get(p) : null;
     const tcSpec = tcE && Object.keys(tcE.spec).length ? tcE.spec : null;
     const m = m0;
-    const b = SQ_BONUS[p.grade] || 0;
+    const b = (SQ_BONUS[p.grade] || 0) + NVSquadAdaptation.bonus(p);
     const baseOvr = (m.off != null ? m.off : Math.floor(m.s / 100)) + b + (tcE ? tcE.U + (tcSpec ? sqFtGain(m, tcSpec) : 0) : 0);
     const join = (a, c) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(c || {})) o[k] = (o[k] || 0) + v; return o; };
     /* 카드와 같은 값: (팀컬러 세부 + 훈련)을 합쳐 버린 폭 − 팀컬러 세부만의 폭 */
@@ -6801,7 +6824,7 @@ async function renderSquad(seq) {
     const nameIn = h('input', { class: 'input', maxlength: 30, placeholder: '스쿼드 이름', value: sq.name || '', 'aria-label': '스쿼드 이름', 'data-fk': 'sqname', oninput: (e) => { sq.name = e.target.value; sqSaveDraft(); } });
     const shareIn = h('input', { type: 'checkbox', 'data-fk': 'share', checked: sq.shared ? true : null, onchange: (e) => { sq.shared = e.target.checked; sqSaveDraft(); } });
     async function save(asNew) {
-      const body = { name: (sq.name || '').trim(), formation: sq.formation, slots: sq.slots, bench: sq.bench, shared: !!sq.shared };
+      const body = { name: (sq.name || '').trim(), formation: sq.formation, adaptation: sq.adaptation ?? 1, slots: sq.slots, bench: sq.bench, shared: !!sq.shared };
       if (!body.name) { toast('스쿼드 이름을 써 주세요.'); nameIn.focus(); return; }
       if (sqSaving) return;
       sqSaving = true;
@@ -6895,6 +6918,7 @@ async function renderTeamRankers(seq) {
           h('td', null, (p.groups || p.positions || [p.pos || filters.group]).join(' · ')), h('td', null, `${p.count}명${Number.isFinite(p.share)?` · ${p.share.toFixed(1)}%`:''}`)))))));
       else if (!d.pending) detail.append(h('p', { class:'empty' }, d.unavailable ? '공식 자료에서 이 팀컬러의 선발을 아직 확인하지 못했어요.' : '확인한 선발에서 이 포지션의 선수를 찾지 못했어요.'));
       if (players.length) detail.append(h('p',{class:'hint'},`사용 비율의 기준은 ${filters.group} 선수를 기용한 ${positionUsers || 0}명이에요. 한 명이 서로 다른 카드를 함께 쓰면 합계가 100%를 넘을 수 있어요.`));
+      detail.append(NVRankerTrend.render(h,d.trend,{nameEl,seasonEl}));
       const rankerRows=(d.rankers || []).filter(r=>r.lineup?.length===11);
       if(rankerRows.length) detail.append(h('details',{class:'sq-sample-details'},h('summary',null,'확인한 랭커와 선발 보기'),rankerRows.map(r=>h('details',null,h('summary',null,`${r.rank}위 · ${r.nickname} · ${r.formation || ''}`),h('ol',{class:'sq-import-players'},r.lineup.map(p=>h('li',null,`${p.role || p.position} · `,nameEl(p.spid),` · ${p.grade}강`))),h('button',{class:'btn btn-ghost',type:'button',onclick:()=>{state.sqImportName=r.nickname;state.sqImportType=filters.type || 50;go('#/squad');}},'이 랭커 선발 불러오기')))));
       if (d.pending || d.stopped || d.error) detail.append(h('button', { class:'btn btn-ghost', type:'button', onclick:load }, '이어서 확인하기'));
@@ -7234,7 +7258,7 @@ async function renderSquadAuto(seq) {
       return;
     }
     const sq = sqEmpty(f.formation);
-    r.pick.forEach((x, i) => { const c = cards.get(x.spid); sq.slots[i] = { spid: c.spid, grade: x.g, pay: c.pay, name: c.name, season: c.season, img: c.img || null, pos: { ...c.pos }, bp: c.bp.slice(0, 13) }; });
+    r.pick.forEach((x, i) => { const c = cards.get(x.spid); sq.slots[i] = { spid: c.spid, adaptation: sq.adaptation, grade: x.g, pay: c.pay, name: c.name, season: c.season, img: c.img || null, pos: { ...c.pos }, bp: c.bp.slice(0, 13) }; });
     const t = sqTotals(sq, o.cap);
     const rows = h('ol', { class: 'sq-res' }, r.pick.map((x, i) => {
       const c = cards.get(x.spid);
@@ -7242,7 +7266,7 @@ async function renderSquadAuto(seq) {
         h('span', { class: `pos pos-${sqLine(lay[i].group)}` }, lay[i].role),
         faceEl(c.spid, 'pf-xs'),
         h('span', { class: 'pl-name' }, seasonEl(c.spid), h('a', { class: 'pl-nm', href: sqInfoUrl(c.spid, x.g), target: '_blank', rel: 'noopener noreferrer' }, c.name)),
-        h('span', { class: 'sq-res-nums' }, h('span', null, `+${x.g}`), h('b', null, `OVR ${x.ovr}`), h('span', null, `급여 ${x.pay}`), h('span', null, fmtBP(x.price))),
+        h('span', { class: 'sq-res-nums' }, h('span', null, `+${x.g}`), h('b', null, `OVR ${x.ovr + NVSquadAdaptation.bonus(sq.slots[i])}`), h('span', null, `급여 ${x.pay}`), h('span', null, fmtBP(x.price))),
         h('span', { class: 'sq-res-tags' }, x.col ? h('span', { class: 'ga' }, '팀컬러') : null, c.rk && c.rk[lay[i].group] ? h('span', { class: 'ga sq-rk' }, `랭커 ${c.rk[lay[i].group]}%`) : null));
     }));
     out.replaceChildren(...sqKids(
@@ -7301,12 +7325,12 @@ async function renderSquadSaved(seq) {
     if (!sqConfirmReplace()) return;
     const data = s.data || {};
     /* 복사본 이름은 30자 안으로 */
-    state.sq = { formation: s.formation, slots: (data.slots || []).slice(0, 11), bench: [...(data.bench || []), ...Array(7).fill(null)].slice(0, 7), name: mine ? s.name : `${[...s.name].slice(0, 25).join('').trimEnd()} (복사)`, id: mine ? s.id : null, shared: mine ? s.shared : false };
+    state.sq = { formation: s.formation, adaptation: data.adaptation ?? 1, slots: (data.slots || []).slice(0, 11), bench: [...(data.bench || []), ...Array(7).fill(null)].slice(0, 7), name: mine ? s.name : `${[...s.name].slice(0, 25).join('').trimEnd()} (복사)`, id: mine ? s.id : null, shared: mine ? s.shared : false };
     while (state.sq.slots.length < 11) state.sq.slots.push(null);
     sqSaveDraft(); state.sqUi = null; go('#/squad');
   };
   const item = (s, mine) => {
-    const sq = { formation: s.formation, slots: (s.data && s.data.slots) || [], bench: (s.data && s.data.bench) || [] };
+    const sq = { formation: s.formation, adaptation: s.data?.adaptation ?? 1, slots: (s.data && s.data.slots) || [], bench: (s.data && s.data.bench) || [] };
     while (sq.slots.length < 11) sq.slots.push(null);
     const t = sqTotals(sq, cap);
     return h('li', { class: 'sq-saved' },
@@ -8408,6 +8432,7 @@ $('logoutBtn').addEventListener('click', async () => {
   clearToken();
   state.me = null;
   state.loginError = null;
+  if (typeof NVInsights !== 'undefined') NVInsights.clearPrivateState();
   state.sq = null; state.sqUi = null; state.sqAuto = null; state.sqRank = null;
   try { localStorage.removeItem(SQ_DRAFT_KEY); } catch (e) {}
   renderWho();
