@@ -1940,7 +1940,8 @@
 }
 </style>
 <link rel="stylesheet" href="insights.css?v=20261202-tools1">
-<link rel="stylesheet" href="enhancement.css?v=20261202-1">
+<link rel="stylesheet" href="enhancement-calculator.css?v=20261204-1">
+<link rel="stylesheet" href="enhancement.css?v=20261204-1">
 <link rel="stylesheet" href="player-center.css?v=20261202-tools1">
 </head>
 <body>
@@ -1984,7 +1985,9 @@
 <script src="club-tools.js?v=20261202-1"></script>
 <script src="insights.js?v=20261202-tools1"></script>
 <script src="player-center.js?v=20261202-tools1"></script>
-<script src="enhancement.js?v=20261202-1"></script>
+<script src="enhancement-calculator.js?v=20261204-1"></script>
+<script src="enhancement-sim-core.js?v=20261204-1"></script>
+<script src="enhancement.js?v=20261204-1"></script>
 <script>
 'use strict';
 const API = 'https://nv-api.e2jinsoopark.workers.dev';
@@ -2390,6 +2393,7 @@ function route() {
   const onStats = /^#\/stats(\/|$)/.test(hsh);
   document.body.classList.toggle('tall', onStats && !!state.me);
   document.body.classList.toggle('player-center-wide', !!state.me && /^#\/(players|team-colors)(\/|$)/.test(hsh));
+  document.body.classList.toggle('enhancement-wide', !!state.me && /^#\/squad\/enhancement(?:\/\d{6,12}\/(?:[1-9]|1[0-3]))?$/.test(hsh));
   if (!onStats) state.statsBack = null;
   if (hsh === '#/privacy') return renderPrivacy();
   if (!state.me) return renderLogin();
@@ -2406,7 +2410,8 @@ function route() {
   if (hsh === '#/football') return renderFootball(seq);
   if (hsh === '#/squad/style') { history.replaceState(history.state, '', location.pathname + location.search + '#/squad'); return renderSquad(seq); }
   if (hsh === '#/squad/rankers') return renderTeamRankers(seq);
-  if (hsh === '#/squad/enhancement') return NVEnhancement.render({...playerCenterContext(seq),header:()=>[tabs(SQUAD_TAB),squadNav('enhancement')],formatBP:fmtBP});
+  if (hsh === '#/squad/enhancement/calculator') return NVEnhancementCalculator.render({...playerCenterContext(seq),header:()=>[tabs(SQUAD_TAB),squadNav('enhancement')],formatBP:fmtBP});
+  if ((m=hsh.match(/^#\/squad\/enhancement(?:\/(\d{6,12})\/([1-9]|1[0-3]))?$/))) return NVEnhancement.render({...playerCenterContext(seq),header:()=>[tabs(SQUAD_TAB),squadNav('enhancement')],formatBP:fmtBP,card:(p,group,size)=>sqCardEl(p,group,size,{forceBackground:true}),initialSpid:m[1]?+m[1]:undefined,initialGrade:m[2]?+m[2]:undefined});
   if (hsh === '#/feedback') return renderFeedback(seq);
   if (hsh === '#/squad') return renderSquad(seq);
   if (hsh === '#/squad/auto') return renderSquadAuto(seq);
@@ -5365,7 +5370,7 @@ const sqCardFromRanker = (it, group, grade) => ({ spid: it.spid, adaptation: NVS
 const sqInfoUrl = (spid, grade) => `https://fconline.nexon.com/DataCenter/PlayerInfo?spid=${spid}&n1Strong=${grade || 1}`;
 
 function squadNav(active) {
-  const items = [['make', '만들기', '#/squad'], ['players', '선수 DB', '#/players'], ['enhancement', '강화 도구', '#/squad/enhancement'], ['reviews', '선수 리뷰', '#/players/reviews'], ['colors', '팀컬러 찾기', '#/team-colors'], ['auto', '자동 편성', '#/squad/auto'], ['rankers', '팀컬러 랭킹', '#/squad/rankers'], ['saved', '저장·공유', '#/squad/saved']];
+  const items = [['make', '만들기', '#/squad'], ['players', '선수 DB', '#/players'], ['enhancement', '강화 시뮬레이터', '#/squad/enhancement'], ['reviews', '선수 리뷰', '#/players/reviews'], ['colors', '팀컬러 찾기', '#/team-colors'], ['auto', '자동 편성', '#/squad/auto'], ['rankers', '팀컬러 랭킹', '#/squad/rankers'], ['saved', '저장·공유', '#/squad/saved']];
   return h('nav', { class: 'snav', 'aria-label': '스쿼드 메뉴' }, items.map(([k, label, href]) => h('a', { href, 'aria-current': k === active ? 'page' : null }, label)));
 }
 const sqSource = (tcIn) => h('p', { class: 'sq-src' }, `선수·급여·시세·랭커·팀컬러 자료: FC온라인 공식 홈페이지 데이터센터(넥슨). 시세는 받아 둔 때 기준이에요. ${tcIn ? '팀컬러는 선발 11명 기준으로 OVR에 넣었어요(자동 편성·저장 목록의 OVR에는 넣지 않아요).' : '이 화면의 OVR에는 팀컬러 보너스를 넣지 않았어요(스쿼드 메이커에서 열면 넣어요).'}`);
@@ -5410,8 +5415,8 @@ function sqPayHex(n) {
   return h('span', { class: 'sq-card-pay', title: `급여 ${n}` }, s, h('span', null, String(n)));
 }
 /* 카드 한 장. size: pt(경기장) · bn(벤치) · lg(상세) */
-function sqCardEl(p, group, size) {
-  const view = sqView();
+function sqCardEl(p, group, size, options = {}) {
+  const view = options.forceBackground ? { ...sqView(), bg: true } : sqView();
   const st = (state.sqMeta && state.sqMeta.season_styles && state.sqMeta.season_styles[p.season]) || {};
   const co = sqColor(st.o, '#fff');
   const style = `--c-o:${co};--c-n:${sqColor(st.n, co)};--c-y:${sqColor(st.y, co)};--c-ys:${sqColor(st.ys, sqColor(st.y, co))};--c-yf:${sqColor(st.yf, 'rgba(0,0,0,.35)')}`;
