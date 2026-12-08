@@ -2221,9 +2221,9 @@ function show(nodes, opts) {
   if (h1 && state.navigated) h1.focus({ preventScroll: true });
 }
 function loadingEl(msg) { return h('div', { class: 'loading', role: 'status' }, msg || '불러오는 중이에요.'); }
-function errorBox(e, retry) {
+function errorBox(e, retry, describe = errText) {
   return h('div', { class: 'alert', role: 'alert' },
-    h('p', { style: 'margin:0 0 10px' }, errText(e)),
+    h('p', { style: 'margin:0 0 10px' }, describe(e)),
     retry ? h('button', { class: 'btn btn-ghost', type: 'button', onclick: retry }, '다시 불러오기') : null);
 }
 /* 메뉴(모양은 CSS '메뉴' 주석 참고)
@@ -5313,6 +5313,19 @@ const SQ_ERR = {
   busy: '다른 클럽원이 자료를 받아 오는 중이에요. 잠시 뒤 다시 열어 주세요.',
 };
 const sqErrText = (e) => SQ_ERR[e && e.code] || statsErr(e);
+function sqTeamRankerErrText(e) {
+  if (e && e.code === 'upstream_paused') {
+    // ApiError는 JSON 응답의 retry_after를 data에 보관한다.
+    const seconds = Math.ceil(Number(e.data && e.data.retry_after));
+    if (Number.isFinite(seconds) && seconds > 0) {
+      const wait = seconds % 60 === 0 ? `${seconds / 60}분` : `${seconds}초`;
+      return `팀컬러 자료 조회가 잠시 대기 중이에요. ${wait} 뒤 다시 불러와 주세요.`;
+    }
+    return '팀컬러 자료 조회가 잠시 대기 중이에요. 잠시 뒤 다시 불러와 주세요.';
+  }
+  return sqErrText(e);
+}
+
 async function sqMeta() {
   if (!state.sqMeta) state.sqMeta = await api('/api/squad/meta');
   return state.sqMeta;
@@ -6883,7 +6896,7 @@ async function renderTeamRankers(seq) {
         draw(d);
         if (!d.pending || d.stopped || d.retry_after || d.error) return;
       } catch (e) {
-        if (!gone() && !e.handled) shell.replaceChildren(errorBox(e, load));
+        if (!gone() && !e.handled) shell.replaceChildren(errorBox(e, load, sqTeamRankerErrText));
         return;
       }
     }
