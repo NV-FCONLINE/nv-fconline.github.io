@@ -13,10 +13,38 @@ const gaugeSignature=(card,level,materials,event)=>JSON.stringify([card?.spid,le
 const bestOvr=p=>finite(p?.base_ovr)?p.base_ovr:Math.max(...Object.values(p?.pos||{}).filter(finite),0);
 const errorReason=reason=>({no_card:'선수를 먼저 골라 주세요.',card_missing:'선수를 먼저 골라 주세요.',materials_missing:'재료를 먼저 골라 주세요.',no_materials:'재료를 먼저 골라 주세요.',cost_missing:'가격을 확인하지 못한 재료가 있어요. 가격을 직접 입력해 주세요.',quote_required:'현재 단계의 공식 게이지를 확인해 주세요.',quote_missing:'현재 단계의 공식 게이지를 확인해 주세요.',max_grade:'최고 강화 단계예요.',max_level:'최고 강화 단계예요.',material_cost_required:'재료 가격을 확인해 주세요. 재료 칸을 눌러 직접 입력할 수 있어요.',protection_cost_required:'보호 비용을 직접 확인한 뒤 입력해 주세요.',absolute_attempt_limit:'이번 화면의 모의 시도 한도에 도달했어요.',target_reached:'목표 강화에 도달했어요.',attempt_limit:'설정한 횟수만큼 진행했어요.',budget_limit:'설정한 추가지출 한도에서 멈췄어요.',min_boost:'설정한 최소 부스트 게이지에 미치지 못해 멈췄어요.',boost_low:'설정한 최소 부스트 게이지에 미치지 못해 멈췄어요.',user:'자동 강화를 중단했어요.',configuration_changed:'조건이 바뀌어 자동 강화를 중단했어요.',protection_unverified:'보호 비용을 직접 확인한 뒤 입력해 주세요.',protection_unavailable:'이 카드·단계에는 보호를 적용할 수 없어요.',session_limit:'이번 화면의 모의 시도 한도에 도달했어요.'}[reason]||'조건을 확인한 뒤 다시 시도해 주세요.');
 function normalizeTotals(value){const out={attempts:0,success:0,failure:0,protected:0,cost:0};for(const key of Object.keys(out))if(Number.isSafeInteger(value?.[key])&&value[key]>=0)out[key]=value[key];return out;}
+function normalizeBreakdown(value) {
+ const result = { material: 0, protection: 0, loss: 0, pricedFailures: 0, unpricedFailures: 0 };
+ for (const key of Object.keys(result)) {
+  if (Number.isSafeInteger(value?.[key]) && value[key] >= 0) result[key] = value[key];
+ }
+ return result;
+}
+function addBreakdown(row, attempt, prices) {
+ row.material += attempt.materialCost;
+ row.protection += attempt.protectionCost;
+ if (attempt.result !== 'failure' || attempt.to >= attempt.from) return;
+ const before = prices[attempt.from - 1], after = prices[attempt.to - 1];
+ if (!finite(before) || !finite(after)) {
+  row.unpricedFailures++;
+  return;
+ }
+ row.pricedFailures++;
+ row.loss += Math.max(0, before - after);
+}
 async function render(c){
  const h=c.h,core=root.NVEnhancementSimCore;let session=null,meta=null,selected=null,latestQuote=null,quoteSerial=0,pickerSerial=0,candidateSerial=0,quoteBusy=false,autoTimer=null,quoteTimer=null,autoRequests=0,mode='manual',materialTab='recommended',candidateRows=[],recommendations=[],candidatesLevel=null,candidateKey='',candidatePending=false,manualProtectionCosts=new Map(),manualCardPrices=new Map(),protectionSlider=100,manualProtectionEnabled=false,autoProtectionLevels=new Set(),lastAttempt=null;
  const ovrRows=new Map(),ovrPending=new Set();const quoteCache=new Map();const getCachedQuote=key=>{const entry=quoteCache.get(key),now=Date.now();if(!entry||now-entry.at>=60*60*1000||entry.at>now||entry.quote.stale===true||finite(entry.quote.fetched_at)&&(entry.quote.fetched_at>now||now-entry.quote.fetched_at>=60*60*1000)){quoteCache.delete(key);return null;}return entry.quote;};const putCachedQuote=(key,quote)=>quoteCache.set(key,{quote,at:Date.now()});let totals=normalizeTotals(null);const storageKey='nv_enhancement_totals_v1:'+String(c.me?.id||'local');
- try{const stored=JSON.parse(localStorage.getItem(storageKey)||'null');if(stored?.owner===String(c.me?.id||'local'))totals=normalizeTotals(stored.totals);}catch{}
+ let breakdown = normalizeBreakdown(), cardTotals = new Map(), spendingScope = 'all';
+ try {
+  const stored = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  if (stored?.owner === String(c.me?.id || 'local')) {
+   totals = normalizeTotals(stored.totals);
+   breakdown = normalizeBreakdown(stored.breakdown);
+   cardTotals = new Map(Object.entries(stored.cards || {}).filter(([id]) => /^\d{6,12}$/.test(id))
+    .map(([id, row]) => [id, { ...normalizeTotals(row), ...normalizeBreakdown(row) }]));
+  }
+ } catch {}
  const page=h('div',{class:'esim'}),alive=()=>!c.stale(c.seq)&&page.isConnected;
  const button=(text,fn,props={})=>h('button',{type:'button',class:'esim-button',onclick:fn,...props},text);
  const input=(label,value='',props={})=>h('input',{class:'esim-input','aria-label':label,value,...props});
@@ -64,8 +92,51 @@ async function render(c){
  const reloadCandidates=button('재료 조합 찾기',()=>loadCandidates(true),{class:'esim-small-button'}),manualOvrButton=button('+ OVR 재료 직접 추가',()=>openManualMaterial(),{class:'esim-small-button'});
  const recommendedPanel=h('section',{class:'esim-panel esim-recommend-panel'},tabBar,h('div',{class:'esim-ovr-filter'},label('기준 오버롤',baseOvr),reloadCandidates),candidateStatus,recommendBody,manualOvrButton);
  const logBody=h('tbody'),logCount=h('span'),clearButton=button('기록 초기화',resetHistory,{class:'esim-small-button'}),logPanel=h('section',{class:'esim-panel esim-log-panel'},h('div',{class:'esim-log-head'},h('h2',null,'시도 기록'),logCount,clearButton),h('div',{class:'esim-log-scroll',tabindex:'0',role:'region','aria-label':'강화 시도 기록'},h('table',{class:'esim-log-table'},h('thead',null,h('tr',null,['#','강화','게이지','확률','결과','결과단계','재료비','보호비','누적'].map(t=>h('th',{scope:'col'},t)))),logBody)));
+ const spendingBody = h('div');
+ const scopeButtons = [['all', '전체 선수'], ['card', '현재 시즌 카드']].map(([scope, title]) =>
+  button(title, () => { spendingScope = scope; drawSpending(state()); }, { 'aria-pressed': String(scope === 'all') }));
+ cumulative.append(h('h2', null, '내 누적 강화'), h('div', { class: 'esim-spending-tabs', role: 'group', 'aria-label': '강화 지출 범위' }, scopeButtons), spendingBody);
+ const rulesBody = h('div');
+ const probabilityTable = h('details', { class: 'esim-help esim-probability-table' },
+  h('summary', null, '강화 성공 확률 · 실패 복구표'), rulesBody);
+ let rulesLevel;
+ function drawRules(level) {
+  if (rulesLevel === level) return;
+  rulesLevel = level;
+  const recovery = array(meta.recovery?.[level - 1]);
+  const table = h('table', { class: 'esim-log-table' },
+   h('thead', null, h('tr', null, ['도전', '1칸', '2칸', '3칸', '4칸', '5칸'].map(text => h('th', { scope: 'col' }, text)))),
+   h('tbody', null, array(meta.success).map((chance, i) => h('tr', { class: level === i + 1 ? 'esim-current-rule' : null },
+    h('th', { scope: 'row' }, `${i + 1} → ${i + 2}강`), [20, 40, 60, 80, 100].map(gauge => h('td', null, percentText(chance * gauge)))))));
+  rulesBody.replaceChildren(...[
+   note('부스트 1칸은 20%예요. 게임 안에서 사용할 조합의 실제 게이지는 위에서 확인할 수 있어요.'),
+   h('div', { class: 'esim-log-scroll', tabindex: '0', role: 'region', 'aria-label': '부스트별 강화 성공 확률' }, table),
+   h('h3', null, level < 13 ? `${level} → ${level + 1}강 실패 시 복구` : '13강은 최고 단계예요'),
+   recovery.length ? note('실패했고 등급 보호가 적용되지 않았을 때의 복구 확률이에요. 동일 선수 재료는 제외한 기준입니다.') : null,
+   recovery.length ? h('ul', { class: 'esim-recovery-grid' }, recovery.map((chance, i) =>
+    h('li', null, h('span', null, `${i + 1}강`), h('strong', null, percentText(chance * 100))))) : null].filter(Boolean));
+ }
+ function drawSpending(snapshot) {
+  const card = snapshot?.card;
+  scopeButtons.forEach((node, i) => node.setAttribute('aria-pressed', String(i === (spendingScope === 'all' ? 0 : 1))));
+  if (spendingScope === 'card' && !card) {
+   spendingBody.replaceChildren(note('선수를 고르면 그 시즌 카드의 누적 지출을 볼 수 있어요.'));
+   return;
+  }
+  const all = spendingScope === 'all';
+  const row = all ? { ...totals, ...breakdown } : cardTotals.get(String(card.spid)) || { ...normalizeTotals(), ...normalizeBreakdown() };
+  const legacy = all ? Math.max(0, row.cost - row.material - row.protection) : 0;
+  spendingBody.replaceChildren(...[
+   note(all ? '이 브라우저에서 모의 강화한 전체 선수 기록이에요.' : `${card.name || '선택한 선수'} · ${card.season || '현재 시즌'} · 모든 강화 단계`),
+   h('div', { class: 'esim-cumulative-grid' }, [['시도', `${row.attempts}회`], ['성공', String(row.success)], ['실패', String(row.failure)], ['보호', String(row.protected)],
+    ['재료비', moneyText(row.material)], ['보호비', moneyText(row.protection)], ['누적 지출', moneyText(row.cost)],
+    ['실패로 인한 카드 가치 하락', row.pricedFailures ? moneyText(row.loss) : '—']]
+    .map(([title, value]) => h('p', null, title, ' ', h('strong', null, value)))),
+   legacy ? note(`이전 기록 ${moneyText(legacy)}는 전체 지출에 포함돼요. 예전 기록은 재료비·보호비·카드별로 나뉘어 저장되지 않았어요.`) : null,
+   note(`실패로 내려간 단계의 카드 가격 차이는 지출에 더하지 않아요.${row.unpricedFailures ? ` 가격이 없던 실패 ${row.unpricedFailures}회는 가치 하락에서 제외했어요.` : ''}`)].filter(Boolean));
+ }
  const help=h('details',{class:'esim-help'},h('summary',null,'계산 기준 · 공식 출처'),note('자동 강화는 단계별로 확인한 공식 부스트 게이지를 재사용해요. 새 단계의 자료가 없으면 잠시 확인하고, 자료를 받지 못하면 멈춰요. OVR 직접 추가는 입력한 게이지·가격의 모의 가정입니다.'),note('재료 선택 유지는 화면에 같은 재료를 남기는 편의 기능이에요. 매 시도 재료비를 다시 더하며, 게임의 재료 보존 효과가 아닙니다. 현재 진행 중인 이벤트를 안내하지 않으며 25%·35%는 조건 비교용입니다.'),h('div',{class:'esim-source-links'},array(meta.sources).map(s=>h('a',{href:s.url,target:'_blank',rel:'noopener noreferrer'},s.title))),h('a',{class:'esim-calculator-link',href:'#/squad/enhancement/calculator'},'기존 강화 비용 계산기 열기'));
- page.append(searchPanel,hero,gaugePanel,autoPanel,cumulative,h('div',{class:'esim-run-row'},attemptButton,autoRunButton,stopButton),h('div',{class:'esim-bottom-grid'},recommendedPanel,logPanel),help,note('선수·시세·게이지: FC온라인 공식 데이터센터 · Data based on NEXON Open API'));
+ page.append(searchPanel,hero,gaugePanel,autoPanel,cumulative,h('div',{class:'esim-run-row'},attemptButton,autoRunButton,stopButton),probabilityTable,h('div',{class:'esim-bottom-grid'},recommendedPanel,logPanel),help,note('선수·시세·게이지: FC온라인 공식 데이터센터 · Data based on NEXON Open API'));
  draw();
  if(Number.isSafeInteger(Number(c.initialSpid))&&Number(c.initialSpid)>=100000)await selectCard({spid:Number(c.initialSpid)},initialGrade);
 
@@ -115,7 +186,27 @@ async function render(c){
   }catch(error){if(alive()&&generation===quoteSerial){say(error?.message||c.errorText?.(error)||'공식 게이지를 확인하지 못했어요.');if(auto)session.stop('quote_failed');}return false;}
   finally{if(alive()&&generation===quoteSerial){quoteBusy=false;draw();}}
  }
- function recordAttempts(values){for(const attempt of array(values)){totals.attempts++;if(attempt.result==='success')totals.success++;else if(attempt.result==='protected')totals.protected++;else totals.failure++;const spent=(finite(attempt.materialCost)?attempt.materialCost:0)+(finite(attempt.protectionCost)?attempt.protectionCost:0);if(Number.isSafeInteger(totals.cost+spent))totals.cost+=spent;lastAttempt=attempt;}try{localStorage.setItem(storageKey,JSON.stringify({owner:String(c.me?.id||'local'),totals}));}catch{}}
+ function recordAttempts(values) {
+  if (!values.length) return;
+  const snapshot = state(), id = String(snapshot.card.spid);
+  const row = cardTotals.get(id) || { ...normalizeTotals(), ...normalizeBreakdown() };
+  for (const attempt of values) {
+   const result = attempt.result === 'protected' ? 'protected' : attempt.result === 'success' ? 'success' : 'failure';
+   for (const item of [totals, row]) {
+    item.attempts++;
+    item[result]++;
+    const next = item.cost + attempt.materialCost + attempt.protectionCost;
+    if (Number.isSafeInteger(next)) item.cost = next;
+   }
+   addBreakdown(breakdown, attempt, snapshot.gradePrices);
+   addBreakdown(row, attempt, snapshot.gradePrices);
+   lastAttempt = attempt;
+  }
+  cardTotals.set(id, row);
+  try {
+   localStorage.setItem(storageKey, JSON.stringify({ owner: String(c.me?.id || 'local'), totals, breakdown, cards: Object.fromEntries(cardTotals) }));
+  } catch {}
+ }
  async function manualAttempt(){if(!session){say('선수를 먼저 골라 주세요.');return;}if(quoteBusy)return;let s=state();if(s.quoteRequired){const ready=await refreshQuote();if(!ready)return;}const result=session.attempt();if(result.ok){recordAttempts([result.attempt]);say(result.attempt.result==='success'?'강화 성공!':result.attempt.result==='protected'?'강화 단계가 보호됐어요.':'강화에 실패했어요. 복구된 단계를 확인해 주세요.');}else say(errorReason(result.reason));draw();if(result.ok&&state().currentLevel<13&&array(state().materials).length&&(state().quoteRequired||latestQuote?.current_grade!==state().currentLevel))refreshQuote();}
  async function startAuto(){if(!session){say('선수를 먼저 골라 주세요.');return;}if(quoteBusy)return;if(Number(targetLevel.value)<=state().currentLevel){say('목표 강화는 현재 단계보다 높게 골라 주세요.');targetLevel.focus();return;}try{if(state().quoteRequired&&!await refreshQuote())return;const options={targetLevel:Number(targetLevel.value),minBoost:Number(minGauge.value),maxAttempts:Number(maxAttempts.value),budget:budget.value===''?null:priceFromEok(budget.value),strategy:strategy.value,protectionLevels:[...autoProtectionLevels],protectionPercent:protectionSlider,...(strategy.value==='cheapest'&&candidateRows.some(p=>p.gaugeLevel===state().currentLevel)?{candidates:candidateRows.filter(p=>p.gaugeLevel===state().currentLevel).map(p=>({...p}))}:{})};const run=session.startAuto(options);if(!run.ok){say(errorReason(run.reason));draw();return;}autoRequests=0;say('자동 강화 중이에요. 언제든 중단할 수 있어요.');draw();pump(run.runId);}catch(error){fail(error);}}
  async function pump(runId){
@@ -200,7 +291,8 @@ async function render(c){
    const gauge=finite(s?.effectiveGauge)?s.effectiveGauge:0;successText.textContent=finite(s?.successPercent)?s.successPercent.toFixed(2)+'%':'—';boostText.textContent=gauge.toLocaleString('ko-KR',{maximumFractionDigits:2})+'%';gaugeBar.setAttribute('aria-valuenow',String(gauge));gaugeFills.forEach((fill,i)=>{fill.style.width=Math.max(0,Math.min(100,(gauge-i*20)*5))+'%';});for(const event of eventButtons){event.node.classList.toggle('is-selected',(s?.eventBoost||0)===event.value);event.node.setAttribute('aria-pressed',String((s?.eventBoost||0)===event.value));event.node.disabled=!s||running;}slots();
    protectionCheck.checked=!!protection.enabled;protectionCheck.disabled=!s||level>=13||latestQuote?.protection?.available===false&&!protection.enabled||running;protectionPercent.value=String(protectionSlider);protectionPercent.disabled=!s||level>=13||running;protectionValue.textContent=protectionSlider+'%';const info=s?currentProtection():{};protectionCost.disabled=!s||level>=13||running;protectionCost.textContent=level>=13?'최고 강화 단계':finite(info.cost)?`보호비 ${compact(info.cost)}`:'보호비 직접 입력';protectionNotice.textContent=level>=13?'최고 강화 단계에 도달했어요.':info.available===false?'이 카드·단계는 보호 대상이 아니에요.':protection.enabled&&protection.assumption?'보호 비용을 직접 입력한 모의 가정이에요.':'보호 대상·가격은 공식 자료에서 확인한 범위만 적용해요.';keepCheck.checked=s?.keepMaterials!==false;keepCheck.disabled=!s||running;
    const planned=s?.plannedCosts,materialCost=finite(planned?.material)?planned.material:s?.reason==='materials_missing'?0:null,fee=finite(planned?.protection)?planned.protection:!protection.enabled?0:null;amountValue.textContent=finite(planned?.total)?compact(planned.total):s?.reason==='materials_missing'?'0 BP':'비용 확인 필요';amountValue.setAttribute('data-bp',finite(planned?.total)?String(planned.total):'');amountValue.setAttribute('title',finite(planned?.total)?moneyText(planned.total):'');if(level>=13)amountValue.textContent='최고 강화 단계';materialValue.textContent=level>=13?'새 선수나 시작 단계를 골라 다시 진행할 수 있어요.':`재료 카드 가치 ${finite(materialCost)?compact(materialCost):'미확인'} · 보호 수수료 ${finite(fee)?compact(fee):'미확인'}`;
-   cumulative.replaceChildren(h('h2',null,'내 누적 강화'),h('div',{class:'esim-cumulative-grid'},h('p',null,'성공 ',h('strong',{class:'esim-cyan'},String(totals.success))),h('p',null,'실패 ',h('strong',{class:'esim-red'},String(totals.failure))),h('p',null,'보호 ',h('strong',{class:'esim-yellow-text'},String(totals.protected))),h('p',null,'누적 지출 ',h('strong',null,compact(totals.cost)))),note('이 브라우저에서 진행한 내 모의 강화 기록이에요. 다른 이용자의 통계는 포함하지 않아요.'));
+   drawSpending(s);
+   drawRules(level);
    attemptButton.textContent=s?.reason==='quote_required'?'자료 확인 후 강화':'강화하기';attemptButton.disabled=!s||quoteBusy||running||level>=13||!!s.reason&&s.reason!=='quote_required';autoRunButton.disabled=!s||quoteBusy||running||level>=13||!materials.length;stopButton.hidden=!running;searchSubmit.disabled=running;clearButton.disabled=running||!s;for(const [optionLevel,check] of autoProtectionInputs){check.checked=autoProtectionLevels.has(optionLevel);check.disabled=running||optionLevel===level&&latestQuote?.current_grade===level&&latestQuote.protection?.available===false;}logCount.textContent=`${array(s?.history).length}회`;
    const history=[...array(s?.history)].reverse();logBody.replaceChildren(...(history.length?history.slice(0,200).map((a,i)=>h('tr',{class:'esim-result-'+a.result,'data-cost-bp':a.totalCost},h('td',null,a.id??a.number??a.attempt??history.length-i),h('td',null,`${a.from} → ${a.from+1}`),h('td',null,percentText(a.effectiveGauge??a.gauge)),h('td',null,percentText(a.successPercent)),h('td',null,{success:'성공',failure:'실패',protected:'보호'}[a.result]||'—'),h('td',null,`${a.to}강`),h('td',null,compact(a.materialCost)),h('td',null,compact(a.protectionCost)),h('td',null,compact(a.additionalCost??a.cumulativeCost??a.totalCost)))):[h('tr',null,h('td',{colspan:9,class:'esim-no-data'},h('span',{'aria-hidden':'true'},'▱'),h('p',null,'데이터 없음')))]));
    if(!candidateRows.length&&!candidatePending)drawRecommendations();

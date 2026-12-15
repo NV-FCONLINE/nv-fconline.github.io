@@ -19,3 +19,12 @@ body.enhancement-wide{background:#1f2029}body.enhancement-wide .wrap{max-width:1
  .esim .esim-switch::after{content:"";position:absolute;left:2px;top:11.5px;width:40px;height:21px;border-radius:14px;background:#15191f}
  .esim .esim-switch::before{position:absolute;z-index:1;left:5px;top:14.5px}
 }
+
+.esim-spending-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.esim-spending-tabs button[aria-pressed="true"] { border-color:var(--es-yellow); color:var(--es-yellow); }
+.esim-probability-table h3 { font-size:1rem; margin:16px 0 6px; }
+.esim-probability-table .esim-log-scroll { margin-top:8px; }
+.esim-probability-table .esim-log-table { min-width:365px; }
+.esim-current-rule { background:rgba(255,210,28,.12); color:var(--es-yellow); }
+.esim-recovery-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:8px; list-style:none; padding:0; margin:10px 0 0; }
+.esim-recovery-grid li { display:flex; justify-content:space-between; gap:5px; padding:8px; border:1px solid var(--es-line); border-radius:6px; }
