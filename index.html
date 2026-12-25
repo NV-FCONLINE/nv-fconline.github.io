@@ -613,7 +613,7 @@
   /* 티어 배지 카드 — 티어 색은 여기서만 쓴다 */
   .tiers {
     grid-column: 1 / -1; list-style: none; margin: 18px 0 2px; padding: 0;
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
   }
   .tier {
     position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -804,15 +804,15 @@
           <h2 id="about-h">클럽 소개</h2>
         </div>
         <div class="panel hud rv d1">
-          <p class="lead">NV는 FC Online에서 함께 뛰는 소수정예 친목 클럽입니다. 50명 안팎으로 운영하고, 게임할 때는 디스코드에 같이 접속합니다.</p>
+          <p class="lead">NV는 FC Online에서 함께 뛰는 소수정예 친목 클럽입니다. 50명 이내로 운영하고, 게임할 때는 디스코드에 같이 접속합니다.</p>
         </div>
         <p class="about-close rv d2">혼자 게임하다 재미를 잃었다면, 같이 놀아요.</p>
       </div>
       <ul class="acts" aria-label="클럽 활동">
         <li class="act panel rv"><span class="act-ic" aria-hidden="true"><svg viewBox="0 0 100 100"><polygon points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"></polygon></svg><span>01</span></span><div><h3>클럽 친선전</h3><p>일주일에 3회 이상 다른 클럽과 겨룹니다.</p></div></li>
-        <li class="act panel rv d1"><span class="act-ic" aria-hidden="true"><svg viewBox="0 0 100 100"><polygon points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"></polygon></svg><span>02</span></span><div><h3>클럽 내전</h3><p>3~4개월마다 상품을 걸고 엽니다.</p></div></li>
+        <li class="act panel rv d1"><span class="act-ic" aria-hidden="true"><svg viewBox="0 0 100 100"><polygon points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"></polygon></svg><span>02</span></span><div><h3>클럽 내전</h3><p>매주 내전을 열고, 3~4개월마다 상품을 걸고 진행합니다.</p></div></li>
         <li class="act panel rv d2"><span class="act-ic" aria-hidden="true"><svg viewBox="0 0 100 100"><polygon points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"></polygon></svg><span>03</span></span><div><h3>디스코드</h3><p>내전 때는 평균 15명 안팎, 평소에도 5~10명 이상 접속해 있습니다.</p></div></li>
-        <li class="act act-key panel rv d3"><span class="act-ic" aria-hidden="true"><svg viewBox="0 0 100 100"><polygon points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"></polygon></svg><span>04</span></span><div><h3>우대하는 분</h3><p>활발하고 접속률이 좋으며, 예의와 바른 인성 보유자를 우대합니다.</p></div></li>
+        <li class="act act-key panel rv d3"><span class="act-ic" aria-hidden="true"><svg viewBox="0 0 100 100"><polygon points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"></polygon></svg><span>04</span></span><div><h3>우대하는 분</h3><p>접속률이 높고 소통이 활발하며 매너가 좋은 분을 우대합니다.</p></div></li>
       </ul>
     </div>
   </section>
@@ -829,7 +829,7 @@
         <li class="card lead-card panel hud rv"><span class="avatar tier-ava" data-division="800"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-superchamp" width="120" height="120"/></svg></span><span class="who"><span class="role">클럽장</span><span class="nick">NV뚝배기</span><span class="tier-tag t800">슈퍼 챔피언스</span></span></li>
         <li class="card panel hud rv d1"><span class="avatar tier-ava" data-division="900"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-champ" width="120" height="120"/></svg></span><span class="who"><span class="role">운영진</span><span class="nick">NV치노</span><span class="tier-tag t900">챔피언스</span></span></li>
         <li class="card panel hud rv d2"><span class="avatar tier-ava" data-division="800"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-superchamp" width="120" height="120"/></svg></span><span class="who"><span class="role">운영진</span><span class="nick">하지</span><span class="tier-tag t800">슈퍼 챔피언스</span></span></li>
-        <li class="card panel hud rv d2"><span class="avatar"><img src="assets/nv-mark.png" alt="" width="42" height="42"></span><span class="who"><span class="role">운영진</span><span class="nick">레오</span></span></li>
+        <li class="card panel hud rv d2"><span class="avatar tier-ava" data-division="800"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-superchamp" width="120" height="120"/></svg></span><span class="who"><span class="role">운영진</span><span class="nick">NV레오</span><span class="tier-tag t800">슈퍼 챔피언스</span></span></li>
       </ul>
       <div class="staff-foot rv">
         <p>가입 외 문의와 클럽원 제보는 운영진에게 말해 주세요. 비매너 제보는 상황을 검토해 조치합니다.</p>
@@ -884,27 +884,25 @@
           <div class="idx" aria-hidden="true">JOIN</div>
           <h2 id="join-h">가입 안내</h2>
         </div>
-        <p class="lead rv d1">가입 문의를 주신 날 디스코드에 들어와 주세요. 1~2판 테스트를 하고, 클럽 규정을 안내해 드립니다.</p>
+        <p class="lead rv d1">가입 문의는 아래 오픈채팅으로 주세요. 가입 전 1~2판 테스트를 진행합니다.</p>
         <div class="join-cta rv d2">
           <span class="kakao-wrap"><a class="btn btn-primary btn-kakao" href="https://open.kakao.com/o/gEeV1aBc" target="_blank" rel="noopener"><svg class="tap" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11.2V4.6a1.6 1.6 0 0 1 3.2 0v5.2l.4-.1a1.6 1.6 0 0 1 1.9 1.1l.1.3.3-.1a1.6 1.6 0 0 1 1.9 1.2l.3-.1a1.6 1.6 0 0 1 1.9 1.4v3.2c0 3-2.3 5.3-5.3 5.3h-1.2a5 5 0 0 1-4-2l-3-4a1.6 1.6 0 0 1 2.4-2.1L9 13.6z" fill="currentColor"/><path d="M5.2 4.4 3.6 3.2M4.4 7.6H2.6M7.6 2.6 7 .9M13.4 2.6l.6-1.7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/></svg>가입 문의 오픈채팅 <span class="arr" aria-hidden="true">&#8599;</span></a><span class="tap-hint">눌러서 카카오톡 오픈채팅 열기</span></span>
           <p class="cta-note">클럽전 신청도 같은 방에서 받습니다.</p>
         </div>
-        <p class="prefer rv d3">활발하고 접속률이 좋으며 예의 바른 분을 우대합니다.</p>
+        <p class="prefer rv d3">접속률이 높고 소통이 활발하며 매너가 좋은 분을 우대합니다.</p>
       </div>
       <div class="join-main panel hud rv">
         <ol class="conds">
           <li class="cond"><div class="cond-b"><span class="cond-t">20세 이상</span></div></li>
-          <li class="cond key"><div class="cond-b"><span class="cond-t">디스코드·단톡방 활동 필수</span><span class="cond-d">게임에 접속하면 디스코드도 같이 접속해 주세요. 활동이 없으면 방출됩니다.</span></div></li>
+          <li class="cond key"><div class="cond-b"><span class="cond-t">클럽 오픈카톡방·디스코드 가입 필수</span><span class="cond-d">게임에 접속하면 디스코드에도 접속해 주세요.</span></div></li>
           <li class="cond">
-            <div class="cond-b"><span class="cond-t">1:1 공식경기 티어 <span class="sub">— 아래 중 하나</span></span></div>
+            <div class="cond-b"><span class="cond-t">1:1 공식경기 티어</span></div>
             <ul class="tiers" aria-label="1:1 공식경기 티어 조건">
-              <li class="tier tier-cr"><span class="tier-badge"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-cr" width="120" height="120"/></svg><svg class="tb-fx" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g clip-path="url(#tb-clip-cr)"><g transform="rotate(24 60 60)"><rect class="tb-shine" x="20" y="0" width="13" height="120" fill="url(#tb-shine)"/></g></g><g class="tb-sparks"><circle class="tb-spark" cx="14" cy="30" r="1.5" fill="#eef3fa"/><circle class="tb-spark" cx="104" cy="22" r="1.1" fill="#eef3fa"/><circle class="tb-spark" cx="110" cy="70" r="1.6" fill="#eef3fa"/><circle class="tb-spark" cx="88" cy="108" r="1.2" fill="#eef3fa"/><circle class="tb-spark" cx="20" cy="92" r="1.3" fill="#eef3fa"/><circle class="tb-spark" cx="60" cy="4" r="1.0" fill="#eef3fa"/><circle class="tb-spark" cx="6" cy="60" r="0.9" fill="#eef3fa"/></g></svg></span><span class="tier-name">챌린저1</span><span class="tier-cond">전 시즌 · <span class="nw">100판 이상</span></span></li>
-              <li class="tier tier-sch"><span class="tier-badge"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-superchal" width="120" height="120"/></svg><svg class="tb-fx" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g clip-path="url(#tb-clip-superchal)"><g transform="rotate(24 60 60)"><rect class="tb-shine" x="20" y="0" width="13" height="120" fill="url(#tb-shine)"/></g></g><g class="tb-sparks"><circle class="tb-spark" cx="14" cy="30" r="1.5" fill="#b6faf5"/><circle class="tb-spark" cx="104" cy="22" r="1.1" fill="#b6faf5"/><circle class="tb-spark" cx="110" cy="70" r="1.6" fill="#b6faf5"/><circle class="tb-spark" cx="88" cy="108" r="1.2" fill="#b6faf5"/><circle class="tb-spark" cx="20" cy="92" r="1.3" fill="#b6faf5"/><circle class="tb-spark" cx="60" cy="4" r="1.0" fill="#b6faf5"/><circle class="tb-spark" cx="6" cy="60" r="0.9" fill="#b6faf5"/></g></svg></span><span class="tier-name">슈퍼 챌린지</span><span class="tier-cond">최근 3시즌 안</span></li>
-              <li class="tier tier-chp"><span class="tier-badge tier-pair"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-champ" width="120" height="120"/></svg><svg class="tb-fx" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g clip-path="url(#tb-clip-champ)"><g transform="rotate(24 60 60)"><rect class="tb-shine" x="20" y="0" width="13" height="120" fill="url(#tb-shine)"/></g></g><g class="tb-sparks"><circle class="tb-spark" cx="14" cy="30" r="1.5" fill="#f4c6ff"/><circle class="tb-spark" cx="104" cy="22" r="1.1" fill="#f4c6ff"/><circle class="tb-spark" cx="110" cy="70" r="1.6" fill="#f4c6ff"/><circle class="tb-spark" cx="88" cy="108" r="1.2" fill="#f4c6ff"/><circle class="tb-spark" cx="20" cy="92" r="1.3" fill="#f4c6ff"/><circle class="tb-spark" cx="60" cy="4" r="1.0" fill="#f4c6ff"/><circle class="tb-spark" cx="6" cy="60" r="0.9" fill="#f4c6ff"/></g></svg><svg class="tb-sub" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-superchamp" width="120" height="120"/></svg></span><span class="tier-name">챔피언스</span><span class="tier-cond">챔피언스 이상</span><span class="tier-incl">슈퍼 챔피언스 포함</span></li>
+              <li class="tier tier-sch"><span class="tier-badge"><svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-superchal" width="120" height="120"/></svg><svg class="tb-fx" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><g clip-path="url(#tb-clip-superchal)"><g transform="rotate(24 60 60)"><rect class="tb-shine" x="20" y="0" width="13" height="120" fill="url(#tb-shine)"/></g></g><g class="tb-sparks"><circle class="tb-spark" cx="14" cy="30" r="1.5" fill="#b6faf5"/><circle class="tb-spark" cx="104" cy="22" r="1.1" fill="#b6faf5"/><circle class="tb-spark" cx="110" cy="70" r="1.6" fill="#b6faf5"/><circle class="tb-spark" cx="88" cy="108" r="1.2" fill="#b6faf5"/><circle class="tb-spark" cx="20" cy="92" r="1.3" fill="#b6faf5"/><circle class="tb-spark" cx="60" cy="4" r="1.0" fill="#b6faf5"/><circle class="tb-spark" cx="6" cy="60" r="0.9" fill="#b6faf5"/></g></svg></span><span class="tier-name">슈퍼 챌린지 이상</span><span class="tier-cond">최근 3시즌 이내</span></li>
             </ul>
           </li>
-          <li class="cond"><div class="cond-b"><span class="cond-t">2:2 공식경기로 가입할 때 <span class="sub">— 전 시즌 챔피언스부터</span></span><span class="cond-note">2:2를 같이 하실 분, 2:2 티어를 올리고 싶은 분도 문의해 주세요.</span></div><span class="cond-aside"><svg class="mini-badge" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-champ" width="120" height="120"/></svg></span></li>
-          <li class="cond"><div class="cond-b"><span class="cond-t">구단가치 10억 이상</span></div></li>
+          <li class="cond"><div class="cond-b"><span class="cond-t">2:2 공식경기로 가입할 때 <span class="sub">— 챔피언스 이상</span></span><span class="cond-note">클럽에도 2:2를 즐기는 멤버가 있습니다.</span></div><span class="cond-aside"><svg class="mini-badge" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#tb-champ" width="120" height="120"/></svg></span></li>
+          <li class="cond"><div class="cond-b"><span class="cond-t">구단가치 100억 이상</span></div></li>
           <li class="cond"><div class="cond-b"><span class="cond-t">가입 후 닉네임 변경 필수</span></div></li>
         </ol>
       </div>
