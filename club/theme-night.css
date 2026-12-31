@@ -1,0 +1,90 @@
+/* 클럽 공간 '밤바다' 테마 (2026-12-31): 홈페이지 첫 장면(자정)과 같은 색·글꼴·둥근 모양을 기존 화면 위에 덧씌운다.
+   되돌리려면 index.html에서 theme-night-tint.css · theme-night.css · night-sky.js 세 줄을 뺀다. 능력치·티어·승패처럼 뜻이 있는 색은 건드리지 않는다 */
+:root {
+  --bg: #0b0d26; --ink: #e8dcde; --ink-hi: #fff5f0; --ink-mid: #d5c6cd; --ink-dim: #b1a2b3;
+  --red-top: #b80f28; --red-mid: #d23247; --red-bot: #f0606c; --red-soft: #ffbdb8; --sky: #62b9d6;
+  --line: rgba(255, 190, 180, .3); --line-soft: rgba(255, 214, 204, .13); --glass: rgba(30, 17, 46, .74); --glass-edge: rgba(255, 224, 214, .14); --rule: rgba(255, 224, 214, .13);
+  --red-fill: linear-gradient(#d43446, #ae0f29);
+  --f-lat: 'Hahmlet', 'Nanum Myeongjo', 'Batang', serif; --f-disp: 'Hahmlet', 'Nanum Myeongjo', 'Batang', serif;
+}
+html { background: linear-gradient(#0a0d2a, #1d0f33 52%, #3d0c2c 82%, #1b0c26) fixed var(--bg); }
+body { background: none; }
+#nightSky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; opacity: 0; transition: opacity .8s; pointer-events: none; }
+#nightSky.on { opacity: 1; }
+#nightFire { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+/* 머리·바닥 */
+.top { background: rgba(14, 12, 38, .66); border-bottom-color: transparent; -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
+.top-in { height: 64px; }
+.brand { font-weight: 900; font-size: 20px; letter-spacing: 0; } .brand img { width: 32px; height: 32px; }
+.brand-sub { font-size: 13px; letter-spacing: .04em; font-weight: 700; color: var(--ink-dim); }
+.foot { border-top-color: var(--rule); background: rgba(14, 10, 32, .5); }
+
+/* 제목 */
+.idx { display: none; }
+.h1 { font-family: var(--f-disp); font-weight: 900; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.18; letter-spacing: -.035em; }
+.post-title { font-size: clamp(24px, 3.4vw, 36px); line-height: 1.32; } .h1.post-title { font-weight: 700; }
+.h2 { font-family: var(--f-disp); font-size: 20px; letter-spacing: -.015em; }
+.desc { color: var(--ink-mid); font-size: 15px; }
+
+/* 판·단추 */
+.panel, .memo-new { border-radius: 24px; -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
+.hud::before, .hud::after { display: none; }
+.btn { border-radius: 24px; padding-inline: 20px; font-weight: 700; } .btn:active { transform: scale(.97); }
+.btn-primary { background: var(--red-fill); box-shadow: none; } .btn-primary:hover { box-shadow: none; filter: brightness(1.1); }
+.btn-ghost { background: rgba(255, 238, 230, .08); box-shadow: inset 0 0 0 1px rgba(255, 224, 214, .3); } .btn-ghost:hover { background: rgba(255, 238, 230, .15); box-shadow: inset 0 0 0 1px rgba(255, 224, 214, .5); }
+.btn-text { border-radius: 22px; }
+.badge { border-radius: 11px; padding-inline: 9px; }
+.input, .textarea, .select { border-radius: 14px; background-color: rgba(255, 238, 230, .06); border-color: rgba(255, 224, 214, .24); } .input::placeholder, .textarea::placeholder { color: #a294a6; }
+.chip { border-radius: 22px; } .chip[aria-pressed="true"], .snav a[aria-current="page"] { color: #fff; background: var(--red-fill); border-color: transparent; box-shadow: none; }
+.snav a { border-radius: 22px; }
+.seg { border-radius: 24px; overflow: hidden; border-color: rgba(255, 224, 214, .2); background: rgba(255, 238, 230, .05); }
+.seg a[aria-current="page"] { background: var(--red-fill); color: #fff; box-shadow: none; } .seg a[aria-current="page"]::after { display: none; }
+.alert, .info, .anon-box, .ack, .c-item.staff-reply { border-radius: 16px; } .c-item.staff-reply { border-left: 0; padding-inline: 16px; margin-top: 8px; }
+.anon-box { border-left-width: 1px; }
+.memo { border-radius: 20px; border-top-width: 1px; } .toast { border-radius: 24px; border-color: rgba(255, 224, 214, .22); }
+
+/* 큰 메뉴: 폰은 둥근 칸, PC는 떠 있는 한 줄 */
+.tabs-seg { border-radius: 26px; background: rgba(30, 17, 46, .74); } .tabs-seg a { border-radius: 22px; }
+.tabs-seg a[aria-current], .rail a[aria-current="page"] span { background: var(--red-fill); color: #fff; box-shadow: none; border-color: transparent; } .tabs-seg a[aria-current] svg { color: #fff; }
+.rail a span, .rail-more > span { background-color: rgba(30, 17, 46, .74); border-color: rgba(255, 224, 214, .2); }
+@media (min-width: 760px) {
+  .tabs { box-shadow: inset 0 0 0 1px var(--glass-edge); border-radius: 30px; background: var(--glass); padding: 5px 7px; -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
+  .tabs-seg { background: none; border-radius: 0; }
+  .rail a, .tabs-seg a { min-height: 48px; border-radius: 24px; color: var(--ink-mid); padding: 0 16px; }
+  .rail a[aria-current="page"], .tabs-seg a[aria-current] { background: var(--red-fill); } .rail a span, .rail a[aria-current="page"] span { background: none; }
+  .rail a:not([aria-current]):hover, .tabs-seg a:not([aria-current]):hover { background: rgba(255, 238, 230, .09); }
+  .rail a[aria-current="page"]::after, .tabs-seg a[aria-current]::after { display: none; }
+}
+
+/* 글 목록: 한 판에 담는다 */
+.row { border-radius: 14px; padding-inline: 14px; } .row:hover { background: rgba(255, 238, 230, .07); }
+
+/* 전적·선수·강화 */
+.st-scroll, .aw, .aw-view-switch, .duo-cover, .duo-board, .duo-feature, .duo-sync, .duo-combo-note, .duo-best, .pt, .m-summary, .m-panel, .rp-list, .pm, .ni-filters, .ni-panel, .ni-summary > div, .ni-empty, .ss-box { border-radius: 20px; }
+.st-scroll, .duo-board, .aw, .aw-view-switch, .duo-view-switch, .sq-sum, .pm-grid { overflow: hidden; } .st-scroll { overflow-x: auto; }
+.aw-view-switch, .duo-view-switch { border-radius: 24px; } .aw-view-switch [aria-pressed='true'], .duo-view-switch [aria-pressed='true'] { background: var(--red-fill); box-shadow: none; color: #fff; }
+.aw-image { border-radius: 14px; } .sq-sum, .pm-grid { border-radius: 16px; } .gal-btn, .ph-item, .row-th { border-radius: 14px; }
+.aw { background: rgba(30, 17, 46, .74); } .pc-center .input { border-radius: 14px; } .pc-filters, .pc-card { border-radius: 20px; } .pc-center .btn-red { background: var(--red-fill); border-color: transparent; }
+
+/* 로그인 화면: 홈페이지 첫 장면과 같은 배치 */
+.at-login .foot { background: none; border-top-color: transparent; }
+.login { max-width: 560px; margin-top: clamp(0px, 3svh, 40px); }
+.login.panel { background: none; border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; }
+.login .mark { width: min(30svh, 56vw); height: auto; aspect-ratio: 1; margin-bottom: clamp(18px, 4svh, 40px); filter: drop-shadow(0 0 34px rgba(230, 74, 88, .55)); }
+.login .h1 { font-size: clamp(38px, 6vw, 60px); } .login .desc { color: var(--ink); font-size: 16px; text-wrap: balance; }
+.login .btn { min-height: 56px; border-radius: 28px; font-size: 17px; max-width: 340px; } .login .small, .login .small a { color: var(--ink-mid); }
+
+@media (prefers-reduced-transparency: reduce) { .top, .panel, .tabs { -webkit-backdrop-filter: none; backdrop-filter: none; } .top { background: #120f2c; } :root { --glass: #1e112e; } }
+
+/* 다듬기 */
+#nightSky.on { opacity: .74; } .at-login #nightSky.on { opacity: 1; }
+.at-login .top { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.row { border-radius: 0; } .staff-tools .lbl { letter-spacing: .08em; font-weight: 700; }
+body.enhancement-wide { background: none; } .esim h1 { font-family: var(--f-disp); font-weight: 900; letter-spacing: -.035em; }
+.ni-filters { margin-top: 12px; }
+.chip[aria-pressed="true"] .chip-n { color: inherit; opacity: .85; } .esim-list-empty, .esim-protection-notice { color: #b3bad0; }
+.ni-scroll, .ni-diagnosis, .ni-duel-score, .ni-rival, .ni-share, .ni-page li[class] { border-radius: 16px; }
+.sq-pitch, .pitch { border-radius: 22px; border-color: rgba(255, 224, 214, .16); background: radial-gradient(ellipse 90% 30% at 50% 0%, rgba(214, 52, 70, .3), transparent 75%), repeating-linear-gradient(180deg, #241234 0 10%, #1c0e2c 10% 20%); }
+.sq-cur, .sq-tc, .sq-ft, .sq-ai, .sq-usage, .pc-team-card { border-radius: 20px; } .sq-traits li { border-radius: 16px; padding-inline: 12px; }
+section.sq-tc, .sq-tc.sq-tc { border-radius: 20px; } .pitch-lines { border-radius: 22px; }

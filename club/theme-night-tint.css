@@ -1,0 +1,109 @@
+/* 자동 생성: python tools/build_theme_tint.py — 손으로 고치지 말 것. 모양은 theme-night.css에서 바꾼다 */
+/* index.html */
+.who-av { background: #28142e }
+.gal-btn { background: #140e21 }
+.ph-item { background: #140e21 }
+.row-th { background: #140e21 }
+.toast { background: #231127 }
+.m-av { background: #28142e }
+.select option { background: #231127 }
+.st-scroll { background: #120d1e }
+.st-table .c-rank { background: #120d1e }
+.st-table .c-name { background: #120d1e }
+.pm-tile { background: #120d1e }
+.pk-grd { background: #2e1634 }
+.pk-rt { background: #371b3e }
+.ss-box { background: #191128 }
+.aw-image { background: #130d1f }
+.st-table tr.is-me > * { background: #201634 }
+.aw-view-switch { background: #140e21 }
+.duo-cover { background: #140e21 }
+.duo-best { background: radial-gradient(ellipse at 55% 100%, rgba(68,160,192,.12), transparent 65%), #160f23 }
+.duo-avatar { background: linear-gradient(150deg, #492027, #1a122a) }
+.duo-avatar-1 { background: linear-gradient(150deg, #204250, #1b132c) }
+.duo-connection { background: #1f1633 }
+.duo-view-switch { background: #140e21 }
+.duo-switch-track { border: 1px solid #432f6d; background: #23193a }
+.duo-sort { background: #160f24 }
+.duo-board { background: linear-gradient(180deg, #160f24, #100c1b) }
+.duo-detail { background: #161025 }
+.duo-feature { background: #150f23 }
+.duo-sync { background: #150f23 }
+.duo-combo-note { background: #150f23 }
+.sq-sum-c { background: #120d1e }
+/* insights.css */
+.ni-filters { border: 1px solid var(--line,#2b1e46); background: #150f22 }
+.ni-summary>div { background: linear-gradient(145deg,#26060d,#130d1f) }
+.ni-empty { border: 1px dashed #342556 }
+.ni-panel { border: 1px solid #43204b; background: #120d1e }
+.ni-scroll { border: 1px solid #41204a }
+.ni-table th,.ni-table td { border-bottom: 1px solid #281c42 }
+.ni-table thead { background: #241128 }
+.ni-diagnosis { background: #161025; border: 1px solid #482351 }
+.ni-duel-score { background: linear-gradient(90deg,#2a142f,#130d1f,#1e1531); border: 1px solid #472250 }
+.ni-match-list li { border-bottom: 1px solid #291d43 }
+.ni-rival { background: #241229 }
+.ni-practice-values>div { background: #181128 }
+.ni-share { background: #160f23 }
+/* enhancement-calculator.css */
+.eh-panel { border: 1px solid #322352; background: linear-gradient(140deg,#1b132c,#150f22 65%) }
+.eh-base { background: #27132c }
+.eh-material { background: #1a122a; border: 1px solid #342556 }
+.eh-empty { border: 1px dashed #412e6b }
+.eh-combination { border: 1px solid #572a62; background: #191229 }
+.eh-table th,.eh-table td { border-bottom: 1px solid #342455 }
+.eh-plans .eh-table th:first-child { background: #1a122a }
+.eh-current-stage th,.eh-current-stage td { background: #301737!important }
+.eh-metrics>div { border: 1px solid #352556; background: #181127 }
+.eh-costs { background: #2e204b; border: 1px solid #2e204b }
+.eh-costs>div { background: #161025 }
+.eh-scope { border: 1px solid #342454 }
+.eh-dialog { background: #1a122a }
+.eh-pick-player { background: #1e1531; border: 1px solid #352557 }
+.eh-pick-player:hover { background: #321838 }
+/* enhancement.css */
+body.enhancement-wide { background: #281c41 }
+.esim { --es-bg: #281c41; --es-panel: #211737; --es-line: #362659 }
+.esim-input,.esim-select { background: #1f1633; border: 1px solid #37275a }
+.esim-button { border: 1px solid #422e6c; background: #2b1e46 }
+.esim-mode-group { background: #1c142e; border: 1px solid #37275a }
+.esim-switch { background: #201634 }
+.esim-card-placeholder,.esim-fallback-card { background: linear-gradient(160deg,#24334c,#281c42) }
+.esim-event { border: 1px solid #402d69; background: #211737 }
+.esim-event.is-selected { background: #3b1d43 }
+.esim-gauge>span { background: #2f214d }
+.esim-slot-button { background: #231839 }
+.esim-material-slot.is-filled .esim-slot-button { background: #291d43 }
+.esim-slot-remove { background: #211736 }
+.esim-cumulative { border: 1px solid #332454 }
+.esim-small-button { border: 1px solid #3d2b64; background: #271b40 }
+.esim-ovr-row,.esim-combo-row,.esim-candidate-row { border: 1px solid #322352; background: #251a3d }
+.esim-ovr-row small,.esim-combo-row small { background: #2b1e46 }
+.esim-mini-gauge { background: #2a1d44 }
+.esim-log-table th,.esim-log-table td { border-bottom: 1px solid #352557 }
+.esim-log-table thead th { background: #2b1e46 }
+.esim-help { border: 1px solid #38275b }
+.esim-dialog { background: #271c40 }
+.esim-player-result { background: #261b3e }
+.esim-auto-protection { border: 1px solid #3d2b64 }
+@media(max-width:600px) { .esim .esim-switch::after { background: #201634 } }
+/* player-center.css */
+.pc-center { --pc-line: #2b1e47; --pc-panel: #140e21 }
+.pc-center .input { background: #191128; border: 1px solid #52285d }
+.pc-trait { background: #281c42 }
+.pc-trait-name { background: #24193a }
+.pc-player { background: #181128; border: 1px solid #4f2659 }
+.pc-player:hover { background: #27132c }
+.pc-photo { background: linear-gradient(140deg,#426554,#30224e) }
+.pc-player:nth-child(even) .pc-photo { background: linear-gradient(140deg,#7c5142,#492352) }
+.pc-pos { background: #221838 }
+.pc-dialog { background: #171025; box-shadow: 0 20px 90px #0b0813 }
+.pc-review-form { background: #1a122b }
+.pc-color-item { background: #171025; border: 1px solid #51275b }
+.pc-level { background: #150f22 }
+.pc-roster-player { border: 1px solid #4e2658 }
+.pc-compare-bar { background: #2a142f }
+.pc-preview-card { border: 1px solid #4b2455; background: #140e21 }
+.pc-compare-scroll { border: 1px solid #482352 }
+.pc-compare-table th,.pc-compare-table td { border-bottom: 1px solid #401f48 }
+.pc-compare-table thead th { background: #1c142e }

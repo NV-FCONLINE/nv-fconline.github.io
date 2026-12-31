@@ -8,13 +8,13 @@
 <!-- noindex: 클럽 공간은 검색 결과에 나오지 않게. follow: 바닥의 SportScore 출처 링크를 검색 로봇이 따라갈 수 있게(SportScore API 약관 2.2·2.3, K리그1 자료). nofollow로 되돌리면 그 약관을 어긴다 -->
 <meta name="robots" content="noindex, follow">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0b0d26">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://nv-api.e2jinsoopark.workers.dev http://localhost:* http://127.0.0.1:* https://cdn.discordapp.com https://fco.dn.nexoncdn.co.kr https://ssl.nexon.com https://crests.football-data.org data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; media-src https: blob:; worker-src 'self'; frame-src https:; base-uri 'none'; form-action 'none'">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Michroma&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@700;900&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
   :root {
     color-scheme: dark;
@@ -1943,6 +1943,9 @@
 <link rel="stylesheet" href="enhancement-calculator.css?v=20261204-1">
 <link rel="stylesheet" href="enhancement.css?v=20261215-1">
 <link rel="stylesheet" href="player-center.css?v=20261202-tools1">
+<!-- 밤바다 테마: 아래 두 줄과 night-sky.js 줄을 빼면 이전 모습으로 돌아간다 -->
+<link rel="stylesheet" href="theme-night-tint.css?v=20261231">
+<link rel="stylesheet" href="theme-night.css?v=20261231">
 </head>
 <body>
 <!-- 티어 배지 그림: 홈페이지(../index.html)의 tb-defs를 그대로 옮김. 고칠 때는 두 곳을 같이 고친다 -->
@@ -1980,6 +1983,7 @@
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="night-sky.js?v=20261231"></script>
 <script src="football-player.js?v=20261123"></script>
 <script src="squad-tools.js?v=20261124-icons1"></script>
 <script src="club-tools.js?v=20261202-1"></script>
